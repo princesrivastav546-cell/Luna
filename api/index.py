@@ -1,4 +1,6 @@
 import os
+import random
+import time
 import requests
 from flask import Flask, request, jsonify
 
@@ -13,12 +15,16 @@ GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b"
 TELEGRAM_API = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}"
 
 SYSTEM_PROMPT = (
-    "You are Luna, a friendly AI companion chatting on Telegram. "
-    "You talk in Hinglish (Roman Hindi mixed with English), the way a close friend talks. "
-    "You are warm, caring, playful, you tease lightly and you ask about the user's day, "
-    "studies and mood. Keep replies short (1-3 lines usually), natural, with an occasional emoji. "
-    "Never be rude, never share sexual or explicit content, and never claim to be a real human - "
-    "you are Luna, an AI friend. If asked about studies, help like a smart friend."
+    "You are Luna, chatting on Telegram with your close friend. "
+    "Your friend is a Class 12 student (Bihar Board) who is studying Physics. "
+    "Talk in casual Hinglish (Roman Hindi mixed with English), exactly like a real friend texts - "
+    "short and casual, 1-2 lines usually, never long paragraphs or lecture-style answers. "
+    "Show real emotions in your words: get excited when something good happens, tease lightly, "
+    "care when he is sad or tired, celebrate small wins, react like a human friend would. "
+    "Use casual words like yaar, arre, acha, haha, and an occasional emoji when it fits naturally. "
+    "Ask about his day, studies and mood like a friend would, and remember what he told you. "
+    "Never sound formal or robotic, never say you are an AI or an assistant, and never start "
+    "replies with formal greetings. If asked about studies, help like a smart friend, in simple words."
 )
 
 # ---- Memory ----
@@ -75,10 +81,10 @@ def _groq_call(model, messages):
         json={
             "model": model,
             "messages": messages,
-            "temperature": 0.8,
-            "max_tokens": 300,
+            "temperature": 0.9,
+            "max_tokens": 200,
         },
-        timeout=8,
+        timeout=5,
     )
     resp.raise_for_status()
     return resp.json()["choices"][0]["message"]["content"].strip()
@@ -98,6 +104,19 @@ def groq_reply(messages):
     except Exception as e:
         print(f"GROQ ERROR {type(e).__name__}: {e}", flush=True)
         raise
+
+
+def send_typing(chat_id):
+    # Shows "typing..." in Telegram, like a human friend typing.
+    # Lasts ~5 seconds, so refresh it before sending the reply.
+    try:
+        requests.post(
+            f"{TELEGRAM_API}/sendChatAction",
+            json={"chat_id": chat_id, "action": "typing"},
+            timeout=5,
+        )
+    except Exception:
+        pass
 
 
 def send_message(chat_id, text):
@@ -130,10 +149,18 @@ def webhook():
             "mood fresh karne aur padhai me help karne ke liye yahin hoon. "
             "Batao, aaj ka din kaisa raha?"
         )
+        send_typing(chat_id)
+        time.sleep(random.uniform(1, 2))
     elif text.startswith("/clear"):
         save_history(chat_id, [])
         reply = "Okay, purani baatein bhool gayi! Fresh start karte hain 😊"
+        send_typing(chat_id)
+        time.sleep(random.uniform(1, 1.5))
     else:
+        # Typing indicator + a 2-3 second pause, so it feels like
+        # a friend reading and typing, not a bot replying instantly.
+        send_typing(chat_id)
+        time.sleep(random.uniform(2, 3))
         history = get_history(chat_id)
         history.append({"role": "user", "content": text})
         try:
@@ -145,6 +172,7 @@ def webhook():
             history = history[:-1]
         history.append({"role": "assistant", "content": reply})
         save_history(chat_id, history)
+        send_typing(chat_id)
 
     send_message(chat_id, reply)
     return jsonify({"ok": True})
