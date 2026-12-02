@@ -6,7 +6,10 @@ app = Flask(__name__)
 
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 GROQ_KEY = os.environ.get("GROQ_API_KEY", "")
-GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
+# Fallback if the primary model is ever retired (llama-3.3-70b-versatile
+# was shut down by Groq on 2026-08-16, which broke Luna's replies).
+GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b"
 TELEGRAM_API = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}"
 
 SYSTEM_PROMPT = (
@@ -62,7 +65,7 @@ def save_history(chat_id, messages):
 
 
 # ---- Groq ----
-def groq_reply(messages):
+def _groq_call(model, messages):
     resp = requests.post(
         "https://api.groq.com/openai/v1/chat/completions",
         headers={
@@ -70,7 +73,7 @@ def groq_reply(messages):
             "Content-Type": "application/json",
         },
         json={
-            "model": GROQ_MODEL,
+            "model": model,
             "messages": messages,
             "temperature": 0.8,
             "max_tokens": 300,
@@ -81,12 +84,33 @@ def groq_reply(messages):
     return resp.json()["choices"][0]["message"]["content"].strip()
 
 
+def groq_reply(messages):
+    try:
+        return _groq_call(GROQ_MODEL, messages)
+    except requests.exceptions.HTTPError as e:
+        status = e.response.status_code if e.response is not None else "?"
+        body = e.response.text[:300] if e.response is not None else ""
+        print(f"GROQ HTTP ERROR {status} on {GROQ_MODEL}: {body}", flush=True)
+        if GROQ_FALLBACK_MODEL and GROQ_FALLBACK_MODEL != GROQ_MODEL:
+            print(f"Retrying with fallback model {GROQ_FALLBACK_MODEL}", flush=True)
+            return _groq_call(GROQ_FALLBACK_MODEL, messages)
+        raise
+    except Exception as e:
+        print(f"GROQ ERROR {type(e).__name__}: {e}", flush=True)
+        raise
+
+
 def send_message(chat_id, text):
-    requests.post(
-        f"{TELEGRAM_API}/sendMessage",
-        json={"chat_id": chat_id, "text": text},
-        timeout=8,
-    )
+    try:
+        requests.post(
+            f"{TELEGRAM_API}/sendMessage",
+            json={"chat_id": chat_id, "text": text},
+            timeout=8,
+        )
+    except Exception as e:
+        # Never crash the webhook on a send failure (Telegram retries
+        # the webhook on a 500, which causes duplicate replies).
+        print(f"TELEGRAM SEND ERROR {type(e).__name__}: {e}", flush=True)
 
 
 # ---- Webhook ----
