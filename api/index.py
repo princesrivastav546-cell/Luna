@@ -70,12 +70,21 @@ def save_history(chat_id, messages):
     _mem[key] = messages
 
 
-# ---- Groq ----
-def _groq_call(model, messages):
+# ---- AI: Gemini primary, Groq fallback ----
+# Gemini (Google AI Studio, free, no card) speaks the same OpenAI chat
+# format via its compatibility endpoint, so one call shape covers both.
+# If Gemini fails (bad key, quota), Luna falls back to Groq automatically.
+GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3-flash")
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+
+def _chat_call(url, api_key, model, messages, timeout):
     resp = requests.post(
-        "https://api.groq.com/openai/v1/chat/completions",
+        url,
         headers={
-            "Authorization": f"Bearer {GROQ_KEY}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         },
         json={
@@ -84,13 +93,27 @@ def _groq_call(model, messages):
             "temperature": 0.9,
             "max_tokens": 200,
         },
-        timeout=5,
+        timeout=timeout,
     )
     resp.raise_for_status()
     return resp.json()["choices"][0]["message"]["content"].strip()
 
 
-def groq_reply(messages):
+def _groq_call(model, messages):
+    return _chat_call(GROQ_URL, GROQ_KEY, model, messages, timeout=5)
+
+
+def ai_reply(messages):
+    if GEMINI_KEY:
+        try:
+            return _chat_call(GEMINI_URL, GEMINI_KEY, GEMINI_MODEL, messages, timeout=8)
+        except requests.exceptions.HTTPError as e:
+            status = e.response.status_code if e.response is not None else "?"
+            body = e.response.text[:200] if e.response is not None else ""
+            print(f"GEMINI HTTP ERROR {status}: {body}", flush=True)
+        except Exception as e:
+            print(f"GEMINI ERROR {type(e).__name__}: {e}", flush=True)
+        print("Falling back to Groq", flush=True)
     try:
         return _groq_call(GROQ_MODEL, messages)
     except requests.exceptions.HTTPError as e:
@@ -164,7 +187,7 @@ def webhook():
         history = get_history(chat_id)
         history.append({"role": "user", "content": text})
         try:
-            reply = groq_reply(
+            reply = ai_reply(
                 [{"role": "system", "content": SYSTEM_PROMPT}] + history[-12:]
             )
         except Exception:

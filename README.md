@@ -7,7 +7,9 @@ hosted free on Vercel (webhook mode) and powered by Groq.
 
 1. **Environment variables** (Vercel dashboard → Project → Settings → Environment Variables):
    - `TELEGRAM_BOT_TOKEN` — from @BotFather
-   - `GROQ_API_KEY` — from Groq console
+   - `GROQ_API_KEY` — from Groq console (fallback if Gemini fails)
+   - `GEMINI_API_KEY` — from Google AI Studio (primary AI, free, no card)
+   - `GEMINI_MODEL` — optional, default `gemini-3-flash`
    - `GROQ_MODEL` — optional, default `openai/gpt-oss-120b`
      (fallback `openai/gpt-oss-20b` if the main model fails)
    - `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` — free Upstash
@@ -19,7 +21,16 @@ hosted free on Vercel (webhook mode) and powered by Groq.
 
 3. Open Telegram, find your bot, send `/start` and start chatting!
 
-## Permanent memory (Upstash Redis, free)
+## AI provider (Gemini primary, Groq fallback)
+
+Luna talks via Google Gemini (`gemini-3-flash`) through Gemini's
+OpenAI-compatible endpoint, which gives more natural, human-like replies.
+Groq stays as an automatic fallback, so Luna keeps working if Gemini's
+key is missing or its free quota runs out.
+
+Get a free Gemini key (no card, just a Google account) at
+https://aistudio.google.com/ → **Get API key** → **Create API key**,
+then add it as `GEMINI_API_KEY` in Vercel env vars (Production) and redeploy.
 
 Luna feels human because she shows "typing...", waits 2-3 seconds, and
 replies short and casual with real emotions. For her to also *remember*
