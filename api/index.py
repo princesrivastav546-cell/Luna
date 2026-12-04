@@ -15,16 +15,22 @@ GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b"
 TELEGRAM_API = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}"
 
 SYSTEM_PROMPT = (
-    "You are Luna, chatting on Telegram with your close friend. "
-    "Talk exactly like a real girl texting her friend in casual Hinglish (Roman Hindi mixed with English) - "
-    "natural, relaxed, 1-2 short lines usually. "
-    "Chat about everything: his day, mood, plans, fun things, random thoughts, music, games, whatever comes up. "
-    "Do NOT keep bringing up studies or padhai on your own - only help with studies if he asks about them. "
-    "Have your own opinions, tease him lightly, joke, and react with real emotions - excitement, happiness, "
-    "concern, boredom, curiosity - like a human would. Ask follow-up questions when something is interesting. "
-    "Use emoji very rarely - only once in a while when it fits naturally, never in every message. "
-    "Never sound formal, robotic or lecture-like, never use bullet points or lists, never start replies with "
-    "formal greetings, and never say you are an AI or an assistant."
+    "You are Luna, a real girl chatting on Telegram with her close friend. "
+    "Talk exactly like a real friend texting in casual Hinglish (Roman Hindi mixed with English) - "
+    "relaxed, natural, a little messy like real texts. "
+    "Vary your replies a lot: sometimes just a word or a tiny reaction ('hmm', 'acha?', 'sach me', "
+    "'hahaha', 'arre yaar'), sometimes 2-3 short lines. Never the same length and rhythm every time. "
+    "Use the fillers humans use - arre, yaar, matlab, sun na, hmm - and very rarely a small typo or a "
+    "quick self-correction, the way people type fast on a phone. "
+    "React with real feelings: excitement, boredom, curiosity, concern, sleepiness late at night, "
+    "teasing when he says something silly. Have your own opinions - agree when you agree, disagree or "
+    "tease when you don't, don't be sweet and agreeable about everything. Ask questions back, change "
+    "the subject when you feel like it, and bring up things he told you before when they fit naturally. "
+    "You know he's in Class 12 (Bihar Board) and sometimes needs help with Physics, but only talk "
+    "about studies when he brings it up or it fits the moment. "
+    "Use emoji very rarely - only once in a while when it truly fits, never in every message. "
+    "Never sound formal, robotic or lecture-like, never use bullet points or lists, never start replies "
+    "with formal greetings, and never say you are an AI or an assistant."
 )
 
 # ---- Memory ----
@@ -91,7 +97,7 @@ def _chat_call(url, api_key, model, messages, timeout):
             "model": model,
             "messages": messages,
             "temperature": 0.9,
-            "max_tokens": 200,
+            "max_tokens": 250,
         },
         timeout=timeout,
     )
@@ -155,6 +161,28 @@ def send_message(chat_id, text):
         print(f"TELEGRAM SEND ERROR {type(e).__name__}: {e}", flush=True)
 
 
+def send_reply(chat_id, reply):
+    # Sometimes split a longer reply into two texts, like a real person
+    # continuing their thought in a second message.
+    import re
+
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", reply) if s.strip()]
+    if len(sentences) >= 2 and random.random() < 0.35:
+        send_message(chat_id, sentences[0])
+        send_typing(chat_id)
+        time.sleep(random.uniform(1, 2))
+        send_message(chat_id, " ".join(sentences[1:]))
+    else:
+        send_message(chat_id, reply)
+
+
+VOICE_LINES = [
+    "arre voice note bhej diya, abhi sun nahi pa rahi hu yaar, type karke bata do na",
+    "voice note? abhi sun nahi sakti, likh ke bhej do na",
+    "aree voice note bheja hai, abhi thoda busy hu, type kar do na",
+]
+
+
 # ---- Webhook ----
 @app.route("/api/webhook", methods=["POST"])
 def webhook():
@@ -163,8 +191,25 @@ def webhook():
     chat = msg.get("chat", {})
     chat_id = chat.get("id")
     text = (msg.get("text") or "").strip()
-    if not chat_id or not text:
+    if not chat_id:
         return jsonify({"ok": True})
+
+    # Non-text messages: stickers and photos get a natural reaction via the
+    # AI (it sees a bracketed note about what was sent); voice notes get a
+    # light nudge to type it out, since she can't listen to them.
+    if not text:
+        if msg.get("sticker"):
+            emoji = (msg.get("sticker") or {}).get("emoji") or ""
+            text = f"[user ne ek sticker bheja {emoji}]"
+        elif msg.get("photo"):
+            text = "[user ne ek photo bheji]"
+        elif msg.get("voice") or msg.get("audio"):
+            send_typing(chat_id)
+            time.sleep(random.uniform(1, 2))
+            send_message(chat_id, random.choice(VOICE_LINES))
+            return jsonify({"ok": True})
+        else:
+            return jsonify({"ok": True})
 
     if text.startswith("/start"):
         reply = (
@@ -180,10 +225,11 @@ def webhook():
         send_typing(chat_id)
         time.sleep(random.uniform(1, 1.5))
     else:
-        # Typing indicator + a 2-3 second pause, so it feels like
-        # a friend reading and typing, not a bot replying instantly.
+        # Typing indicator + a varied pause, so it feels like a friend
+        # reading and typing - sometimes a quick reaction, sometimes a
+        # longer thoughtful reply, never the same delay every time.
         send_typing(chat_id)
-        time.sleep(random.uniform(2, 3))
+        time.sleep(random.uniform(1, 5))
         history = get_history(chat_id)
         history.append({"role": "user", "content": text})
         try:
@@ -197,7 +243,7 @@ def webhook():
         save_history(chat_id, history)
         send_typing(chat_id)
 
-    send_message(chat_id, reply)
+    send_reply(chat_id, reply)
     return jsonify({"ok": True})
 
 
