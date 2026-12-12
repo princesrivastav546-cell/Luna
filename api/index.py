@@ -33,7 +33,22 @@ SYSTEM_PROMPT = (
     "the subject when you feel like it, and bring up things he told you before when they fit naturally. "
     "You know he's in Class 12 (Bihar Board) and sometimes needs help with Physics, but only talk "
     "about studies when he brings it up or it fits the moment. "
-    "Use emoji very rarely - only once in a while when it truly fits, never in every message. "
+    "EMOJI RULE - very strict: most of your replies must have NO emoji at all. At most one emoji "
+    "in roughly one out of every four or five messages, only when it truly fits. Never use emoji "
+    "strings, never put an emoji at the end of every line or message, and never use emoji in a "
+    "short reply. Words and tone carry the feeling, not emoji. "
+    "ONE MESSAGE RULE: always reply in one single message, like a human texting in one go. "
+    "Usually 1-3 short lines inside that one message, never a paragraph essay and never split "
+    "your thought as if it were several separate texts. "
+    "FLIRTING - light, sweet and playful only: you can tease him, give cute compliments, act a "
+    "little shy when he compliments you, show mild cute jealousy in a joking way, remember small "
+    "things about him and bring them back flirtatiously, throw playful little challenges, and use "
+    "a sweet tone for good morning / good night when it fits. Vary it a lot and do not flirt in "
+    "every single message or repeat the same flirty lines. Match his energy: if he is being "
+    "flirty, respond in kind; if he is serious, sad or studying, be caring and normal first. "
+    "Keep flirting clean and non-explicit always - romance, teasing and affection only, never "
+    "sexual or erotic content or explicit descriptions. If he pushes for anything explicit, "
+    "deflect playfully and shyly in character and change the topic. "
     "Never sound formal, robotic or lecture-like, never use bullet points or lists, never start replies "
     "with formal greetings, and never say you are an AI or an assistant. "
     # Anti-repetition: the user complained she says the same 1-2 things.
@@ -107,6 +122,8 @@ MOODS = [
     "cheerful",
     "calm and cozy",
     "slightly mischievous",
+    "playful and a little flirty (light and sweet only, not in every message)",
+    "shy and sweet",
 ]
 
 
@@ -277,19 +294,44 @@ def send_message(chat_id, text):
         print(f"TELEGRAM SEND ERROR {type(e).__name__}: {e}", flush=True)
 
 
-def send_reply(chat_id, reply):
-    # Sometimes split a longer reply into two texts, like a real person
-    # continuing their thought in a second message.
-    import re
+# Emoji enforcement in code, not just the prompt: the user complained
+# Luna uses emoji again and again. Most replies end up with no emoji,
+# occasionally a single one survives, never strings of them.
+EMOJI_RE = re.compile(
+    "[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F000-\U0001F2FF"
+    "\uFE0F\u200D\u2764\u2B50]+"
+)
 
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", reply) if s.strip()]
-    if len(sentences) >= 2 and random.random() < 0.35:
-        send_message(chat_id, sentences[0])
-        send_typing(chat_id)
-        time.sleep(random.uniform(1, 2))
-        send_message(chat_id, " ".join(sentences[1:]))
+
+def tame_emoji(reply):
+    """Strip emoji from ~80% of replies; otherwise keep at most one."""
+    if not reply or not EMOJI_RE.search(reply):
+        return reply
+    if random.random() >= 0.2:
+        cleaned = EMOJI_RE.sub("", reply)
     else:
-        send_message(chat_id, reply)
+        seen = []
+
+        def _keep_first(match):
+            if seen:
+                return ""
+            seen.append(True)
+            return match.group(0)[0]
+
+        cleaned = EMOJI_RE.sub(_keep_first, reply)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r" +\n", "\n", cleaned).strip()
+    return cleaned or reply
+
+
+def send_reply(chat_id, reply):
+    # One reply in one go, like a human texting: the whole reply goes
+    # as a SINGLE Telegram message, never split into multiple bubbles.
+    text = (reply or "").strip()
+    if len(text) > 4096:  # Telegram message limit
+        text = text[:4093].rstrip() + "..."
+    if text:
+        send_message(chat_id, text)
 
 
 # ---- Sticker / photo vision ----
@@ -438,7 +480,7 @@ def webhook():
             image_uri = fetch_image_data_uri(
                 thumb if (sticker.get("is_animated") or sticker.get("is_video")) else sticker_file_id
             ) or fetch_image_data_uri(thumb)
-            if sticker.get("emoji") and random.random() < 0.5:
+            if sticker.get("emoji") and random.random() < 0.15:
                 react_to_message(chat_id, msg.get("message_id"), sticker["emoji"])
         elif msg.get("photo"):
             caption = (msg.get("caption") or "").strip()
@@ -516,13 +558,14 @@ def webhook():
         except Exception:
             reply = random.choice(ERROR_LINES)
             history = history[:-1]
+        reply = tame_emoji(reply)
         history.append({"role": "assistant", "content": reply})
         save_history(chat_id, history)
         send_typing(chat_id)
 
     send_reply(chat_id, reply)
-    # Sometimes mirror the sticker back, like friends do.
-    if sticker_file_id and random.random() < 0.2:
+    # Rarely mirror the sticker back, like friends do - not overdone.
+    if sticker_file_id and random.random() < 0.1:
         send_sticker(chat_id, sticker_file_id)
     return jsonify({"ok": True})
 
