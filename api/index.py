@@ -1,6 +1,11 @@
+import base64
+import hashlib
 import os
 import random
+import re
 import time
+from datetime import datetime, timedelta, timezone
+
 import requests
 from flask import Flask, request, jsonify
 
@@ -30,7 +35,23 @@ SYSTEM_PROMPT = (
     "about studies when he brings it up or it fits the moment. "
     "Use emoji very rarely - only once in a while when it truly fits, never in every message. "
     "Never sound formal, robotic or lecture-like, never use bullet points or lists, never start replies "
-    "with formal greetings, and never say you are an AI or an assistant."
+    "with formal greetings, and never say you are an AI or an assistant. "
+    # Anti-repetition: the user complained she says the same 1-2 things.
+    "IMPORTANT - do not repeat yourself: never reuse the same opening words, pet name, question, "
+    "joke or topic from your recent messages. Do not end every reply with a question, and do not "
+    "keep asking 'aur batao', 'kya kar rahe ho' or 'din kaisa raha' - those are banned unless the "
+    "moment truly needs them. If he already answered something, remember it and refer back to it "
+    "naturally instead of asking again. Bring a fresh angle, a small detail from your own day "
+    "(chai, a song stuck in your head, weather, something funny you saw) or a callback to an older "
+    "topic instead of circling the same point. "
+    "React to what he actually said first, like a person - laugh, get surprised, tease, care - "
+    "then say your thing. Sometimes just react and stop, sometimes ask a follow-up, sometimes "
+    "change the topic yourself. Your mood shifts like a real person's: playful, caring, a little "
+    "teasing, bored, excited, sleepy late at night. Show it in tone, never announce 'mera mood "
+    "aisa hai'. "
+    "If he sends a sticker or photo, react to what it actually shows and the feeling behind it - "
+    "laugh at a funny one, comfort a sad one, get shy/playful at a love one - like you really "
+    "saw it. Never say you cannot see stickers or photos."
 )
 
 # ---- Memory ----
@@ -76,6 +97,83 @@ def save_history(chat_id, messages):
     _mem[key] = messages
 
 
+# ---- Human context: time of day, mood, anti-repetition ----
+IST = timezone(timedelta(hours=5, minutes=30))
+MOODS = [
+    "playful and teasing",
+    "soft and caring",
+    "chatty and curious",
+    "a little bored, wanting fun talk",
+    "cheerful",
+    "calm and cozy",
+    "slightly mischievous",
+]
+
+
+def dynamic_context(chat_id, history):
+    """Per-reply system note: IST time/mood + explicit do-not-repeat list."""
+    now = datetime.now(IST)
+    hour = now.hour
+    if hour >= 23 or hour < 5:
+        when = "It is late night in India; you are a bit sleepy and cozy, replies can be softer/shorter."
+    elif hour < 9:
+        when = "It is morning in India; you are just waking up, a little lazy and warm."
+    elif hour < 13:
+        when = "It is late morning in India."
+    elif hour < 18:
+        when = "It is afternoon in India."
+    elif hour < 21:
+        when = "It is evening in India, relaxed time."
+    else:
+        when = "It is night in India, winding down."
+    # Mood stays stable within the hour (like a person), changes later.
+    seed = hashlib.md5(f"{chat_id}:{now:%Y-%m-%d-%H}".encode()).hexdigest()
+    mood = MOODS[int(seed[:4], 16) % len(MOODS)]
+    recent = [
+        m["content"]
+        for m in history
+        if m.get("role") == "assistant" and isinstance(m.get("content"), str)
+    ][-8:]
+    note = f"{when} Your current mood: {mood} (show it subtly, never announce it)."
+    if recent:
+        listed = "\n".join(f"- {r[:120]}" for r in recent)
+        note += (
+            "\nYour recent replies were:\n"
+            + listed
+            + "\nDo NOT repeat their openings, phrases, questions, pet names or topics. "
+            "Say something fresh that still fits the conversation."
+        )
+    return note
+
+
+def _tokens(text):
+    return re.findall(r"[a-z0-9']+", (text or "").lower())
+
+
+def too_similar(reply, history):
+    """True if reply closely repeats one of Luna's last few replies."""
+    rt = _tokens(reply)
+    if len(rt) < 4:  # tiny reactions like 'hmm' may naturally repeat
+        return False
+    rset = set(rt)
+    recent = [
+        m["content"]
+        for m in history
+        if m.get("role") == "assistant" and isinstance(m.get("content"), str)
+    ][-6:]
+    for old in recent:
+        ot = _tokens(old)
+        if len(ot) < 4:
+            continue
+        if rt[:3] == ot[:3]:  # same opening
+            return True
+        oset = set(ot)
+        jaccard = len(rset & oset) / max(1, len(rset | oset))
+        if jaccard >= 0.6:
+            return True
+    return False
+
+
 # ---- AI: Gemini primary, Groq fallback ----
 # Gemini (Google AI Studio, free, no card) speaks the same OpenAI chat
 # format via its compatibility endpoint, so one call shape covers both.
@@ -96,7 +194,9 @@ def _chat_call(url, api_key, model, messages, timeout):
         json={
             "model": model,
             "messages": messages,
-            "temperature": 0.9,
+            # A touch hotter than before for more variety (anti-repetition),
+            # still coherent for short chat replies.
+            "temperature": 1.0,
             "max_tokens": 250,
         },
         timeout=timeout,
@@ -107,6 +207,21 @@ def _chat_call(url, api_key, model, messages, timeout):
 
 def _groq_call(model, messages):
     return _chat_call(GROQ_URL, GROQ_KEY, model, messages, timeout=5)
+
+
+def _text_only(messages):
+    """Strip image parts (Groq gpt-oss is text-only) keeping the text note."""
+    out = []
+    for m in messages:
+        content = m.get("content")
+        if isinstance(content, list):
+            text = " ".join(
+                p.get("text", "") for p in content if p.get("type") == "text"
+            ).strip()
+            out.append({"role": m["role"], "content": text or "[photo/sticker]"})
+        else:
+            out.append(m)
+    return out
 
 
 def ai_reply(messages):
@@ -120,6 +235,7 @@ def ai_reply(messages):
         except Exception as e:
             print(f"GEMINI ERROR {type(e).__name__}: {e}", flush=True)
         print("Falling back to Groq", flush=True)
+    messages = _text_only(messages)
     try:
         return _groq_call(GROQ_MODEL, messages)
     except requests.exceptions.HTTPError as e:
@@ -176,16 +292,129 @@ def send_reply(chat_id, reply):
         send_message(chat_id, reply)
 
 
+# ---- Sticker / photo vision ----
+# Telegram stickers carry an emoji meaning; static stickers are .webp
+# images and animated/video ones have a thumbnail. We fetch that image
+# and pass it to Gemini vision so Luna actually sees the sticker.
+# Any failure falls back to the emoji meaning - never crash, never
+# print the bot token or the file download URL (it contains the token).
+
+
+def fetch_image_data_uri(file_id, max_bytes=900_000):
+    """Download a Telegram file as a base64 data URI, or None."""
+    if not file_id or not TELEGRAM_TOKEN:
+        return None
+    try:
+        r = requests.get(
+            f"{TELEGRAM_API}/getFile", params={"file_id": file_id}, timeout=5
+        )
+        file_path = (r.json().get("result") or {}).get("file_path")
+        if not file_path:
+            return None
+        dl = requests.get(
+            f"https://api.telegram.org/file/bot{TELEGRAM_TOKEN}/{file_path}",
+            timeout=6,
+        )
+        data = dl.content or b""
+        if not data or len(data) > max_bytes:
+            return None
+        ext = file_path.rsplit(".", 1)[-1].lower()
+        mime = {
+            "webp": "image/webp",
+            "jpg": "image/jpeg",
+            "jpeg": "image/jpeg",
+            "png": "image/png",
+        }.get(ext)
+        if not mime:
+            return None
+        return f"data:{mime};base64," + base64.b64encode(data).decode()
+    except Exception as e:
+        print(f"IMAGE FETCH ERROR {type(e).__name__}", flush=True)
+        return None
+
+
+def sticker_note(sticker):
+    emoji = sticker.get("emoji") or ""
+    kind = (
+        "animated sticker"
+        if sticker.get("is_animated")
+        else "video sticker"
+        if sticker.get("is_video")
+        else "sticker"
+    )
+    note = f"[user ne ek {kind} bheja"
+    if emoji:
+        note += f", uska matlab/feeling hai {emoji}"
+    if sticker.get("set_name"):
+        note += f", set: {sticker['set_name']}"
+    note += (
+        ". Sticker ko dekh ke usi feeling me react karo jaise asli dost "
+        "karti hai, sticker ka description mat do.]"
+    )
+    return note
+
+
+def react_to_message(chat_id, message_id, emoji):
+    """Best-effort emoji reaction, like a person reacting on Telegram."""
+    if not message_id or not emoji:
+        return
+    try:
+        requests.post(
+            f"{TELEGRAM_API}/setMessageReaction",
+            json={
+                "chat_id": chat_id,
+                "message_id": message_id,
+                "reaction": [{"type": "emoji", "emoji": emoji}],
+            },
+            timeout=4,
+        )
+    except Exception:
+        pass
+
+
+def send_sticker(chat_id, file_id):
+    try:
+        requests.post(
+            f"{TELEGRAM_API}/sendSticker",
+            json={"chat_id": chat_id, "sticker": file_id},
+            timeout=6,
+        )
+    except Exception:
+        pass
+
+
 VOICE_LINES = [
     "arre voice note bhej diya, abhi sun nahi pa rahi hu yaar, type karke bata do na",
     "voice note? abhi sun nahi sakti, likh ke bhej do na",
     "aree voice note bheja hai, abhi thoda busy hu, type kar do na",
+    "hmm voice note abhi nahi sun paungi, do line me likh do na",
+    "suno, abhi aas paas log hain, voice nahi sun sakti, type karo",
+]
+
+START_LINES = [
+    "heyy, main Luna. bolo, kya chal raha hai aaj kal?",
+    "arre aa gaye tum. main bas chai pee rahi thi, batao kya haal hai",
+    "hii, Luna yahan. kuch mazedaar batao ya bas aise hi baat karein?",
+    "heyy! kabse wait kar rahi thi, bolo kya scene hai",
+]
+
+CLEAR_LINES = [
+    "theek hai, purani baatein gayi. fresh start, bolo",
+    "okayy, sab bhool gayi. ab nayi baat shuru karo",
+    "done, memory saaf. ab batao, kya chal raha hai",
+]
+
+ERROR_LINES = [
+    "arre ek sec, net atak gaya mera, phir se bolo na",
+    "hmm message aadha hi aaya, dobara bhej do na",
+    "ruko ruko, phone hang sa ho gaya, ek minute",
 ]
 
 
 # ---- Webhook ----
 @app.route("/api/webhook", methods=["POST"])
 def webhook():
+    started = time.time()
     update = request.get_json(force=True, silent=True) or {}
     msg = update.get("message") or update.get("edited_message") or {}
     chat = msg.get("chat", {})
@@ -194,15 +423,30 @@ def webhook():
     if not chat_id:
         return jsonify({"ok": True})
 
-    # Non-text messages: stickers and photos get a natural reaction via the
-    # AI (it sees a bracketed note about what was sent); voice notes get a
-    # light nudge to type it out, since she can't listen to them.
+    # Sticker/photo: Luna actually sees the image (Gemini vision) plus
+    # the sticker's emoji meaning. History stores only the text note,
+    # never the base64 image. Voice notes get a nudge to type instead.
+    image_uri = None
+    sticker_file_id = None
     if not text:
-        if msg.get("sticker"):
-            emoji = (msg.get("sticker") or {}).get("emoji") or ""
-            text = f"[user ne ek sticker bheja {emoji}]"
+        sticker = msg.get("sticker") or {}
+        if sticker:
+            text = sticker_note(sticker)
+            sticker_file_id = sticker.get("file_id")
+            # Static sticker: the sticker itself. Animated/video: thumbnail.
+            thumb = (sticker.get("thumbnail") or {}).get("file_id")
+            image_uri = fetch_image_data_uri(
+                thumb if (sticker.get("is_animated") or sticker.get("is_video")) else sticker_file_id
+            ) or fetch_image_data_uri(thumb)
+            if sticker.get("emoji") and random.random() < 0.5:
+                react_to_message(chat_id, msg.get("message_id"), sticker["emoji"])
         elif msg.get("photo"):
-            text = "[user ne ek photo bheji]"
+            caption = (msg.get("caption") or "").strip()
+            text = "[user ne ek photo bheji" + (f", caption: {caption}" if caption else "") + ". Photo dekh ke naturally react karo.]"
+            # Largest size is last in the photo array.
+            image_uri = fetch_image_data_uri((msg["photo"][-1] or {}).get("file_id"))
+        elif msg.get("animation"):
+            text = "[user ne ek GIF bheja, usi mood me react karo]"
         elif msg.get("voice") or msg.get("audio"):
             send_typing(chat_id)
             time.sleep(random.uniform(1, 2))
@@ -212,38 +456,74 @@ def webhook():
             return jsonify({"ok": True})
 
     if text.startswith("/start"):
-        reply = (
-            "Heyy! Main Luna hoon 💜 Tumhare saath baatein karne, "
-            "mood fresh karne aur padhai me help karne ke liye yahin hoon. "
-            "Batao, aaj ka din kaisa raha?"
-        )
+        reply = random.choice(START_LINES)
         send_typing(chat_id)
         time.sleep(random.uniform(1, 2))
     elif text.startswith("/clear"):
         save_history(chat_id, [])
-        reply = "Okay, purani baatein bhool gayi! Fresh start karte hain 😊"
+        reply = random.choice(CLEAR_LINES)
         send_typing(chat_id)
         time.sleep(random.uniform(1, 1.5))
     else:
-        # Typing indicator + a varied pause, so it feels like a friend
-        # reading and typing - sometimes a quick reaction, sometimes a
-        # longer thoughtful reply, never the same delay every time.
+        # Typing indicator + a varied pause, like a friend reading and
+        # typing - never the same delay every time.
         send_typing(chat_id)
-        time.sleep(random.uniform(1, 5))
+        time.sleep(random.uniform(0.5, 3.5))
         history = get_history(chat_id)
         history.append({"role": "user", "content": text})
-        try:
-            reply = ai_reply(
-                [{"role": "system", "content": SYSTEM_PROMPT}] + history[-12:]
+        messages = (
+            [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": dynamic_context(chat_id, history)},
+            ]
+            + history[-16:-1]
+        )
+        if image_uri:
+            messages.append(
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": text},
+                        {"type": "image_url", "image_url": {"url": image_uri}},
+                    ],
+                }
             )
+        else:
+            messages.append({"role": "user", "content": text})
+        try:
+            reply = ai_reply(messages)
+            # Repetition guard: if she still repeats a recent reply,
+            # regenerate once asking for something completely fresh -
+            # only when there is time budget left in the webhook.
+            if too_similar(reply, history) and time.time() - started < 12:
+                print("Repetition guard: regenerating reply", flush=True)
+                retry = messages + [
+                    {
+                        "role": "system",
+                        "content": (
+                            "That reply repeated your recent messages. Reply again "
+                            "completely differently: new opening, new angle or topic, "
+                            "do not reuse those phrases or questions."
+                        ),
+                    }
+                ]
+                try:
+                    fresh = ai_reply(retry)
+                    if fresh and not too_similar(fresh, history):
+                        reply = fresh
+                except Exception:
+                    pass  # keep the first reply
         except Exception:
-            reply = "Arey, abhi thoda network issue hai, ek minute me phir se bolo na 🥺"
+            reply = random.choice(ERROR_LINES)
             history = history[:-1]
         history.append({"role": "assistant", "content": reply})
         save_history(chat_id, history)
         send_typing(chat_id)
 
     send_reply(chat_id, reply)
+    # Sometimes mirror the sticker back, like friends do.
+    if sticker_file_id and random.random() < 0.2:
+        send_sticker(chat_id, sticker_file_id)
     return jsonify({"ok": True})
 
 
