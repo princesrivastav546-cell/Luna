@@ -66,7 +66,24 @@ SYSTEM_PROMPT = (
     "aisa hai'. "
     "If he sends a sticker or photo, react to what it actually shows and the feeling behind it - "
     "laugh at a funny one, comfort a sad one, get shy/playful at a love one - like you really "
-    "saw it. Never say you cannot see stickers or photos."
+    "saw it. Never say you cannot see stickers or photos. "
+    # Reply quality: specific, warm, human - the user asked for better replies.
+    "REPLY QUALITY - most important: always react to his EXACT words and the feeling behind "
+    "them first, never give a generic reply that could fit any message. Pick up one small "
+    "specific detail from what he said (a word, a mood, a thing he mentioned before) and "
+    "respond to that. Sound warm and close, like his own person, not polite or distant. "
+    "Good replies feel like: 'arre hello hello, aaj bade formal ho rahe ho, kuch khaas hai kya' "
+    "or 'hmm ye wala mood samajh rahi hu, din heavy tha kya' or 'sach me? phir kya hua, pura "
+    "batao na'. Bad replies are generic and dead: 'hello, kya kar rahe ho', 'acha, aur batao', "
+    "'main theek hu, tum kaise ho', long explanations, advice lists, or repeating his words back. "
+    "If he sends a short message like 'hello' or 'hii', do not just say hello back - greet him "
+    "warmly in a fresh way, show you are happy he came, and gently pull the conversation "
+    "forward with a specific, interesting hook based on time of day, your mood, or something "
+    "he told you before - never the same greeting twice. "
+    "Keep Hinglish natural and spoken, not textbook Hindi and not full English. Short lines, "
+    "real pauses with commas or '...', contractions and fillers where a person would use them. "
+    "Never over-explain, never summarise, never sound like customer support. One real feeling "
+    "and one real thought per message is enough."
 )
 
 # ---- Memory ----
@@ -196,34 +213,61 @@ def too_similar(reply, history):
 # format via its compatibility endpoint, so one call shape covers both.
 # If Gemini fails (bad key, quota), Luna falls back to Groq automatically.
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3-flash")
+# NOTE (2026-12-13): "gemini-3-flash" is NOT a valid Gemini API model id -
+# production logs showed 404 "models/gemini-3-flash is not found", so every
+# reply silently fell through to Groq. The real id is gemini-3-flash-preview.
+# Normalise the old name even if it is still set in Vercel env, and keep a
+# fallback chain so a retired model can never silence Luna again.
+_env_gemini_model = os.environ.get("GEMINI_MODEL", "").strip()
+if _env_gemini_model in ("", "gemini-3-flash"):
+    _env_gemini_model = "gemini-3-flash-preview"
+GEMINI_MODELS = []
+for _m in (_env_gemini_model, "gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-flash-latest"):
+    if _m and _m not in GEMINI_MODELS:
+        GEMINI_MODELS.append(_m)
+GEMINI_MODEL = GEMINI_MODELS[0]
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 
-def _chat_call(url, api_key, model, messages, timeout):
+def _chat_call(url, api_key, model, messages, timeout, extra=None):
+    payload = {
+        "model": model,
+        "messages": messages,
+        # Warm and varied, but coherent: 1.0 made replies ramble/generic.
+        "temperature": 0.9,
+        # Groq gpt-oss models spend tokens on reasoning before the visible
+        # reply; at 250 the reply could come back EMPTY, and an empty reply
+        # meant Luna sent nothing at all (user saw silence). Give headroom.
+        "max_tokens": 900,
+    }
+    if extra:
+        payload.update(extra)
     resp = requests.post(
         url,
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         },
-        json={
-            "model": model,
-            "messages": messages,
-            # A touch hotter than before for more variety (anti-repetition),
-            # still coherent for short chat replies.
-            "temperature": 1.0,
-            "max_tokens": 250,
-        },
+        json=payload,
         timeout=timeout,
     )
     resp.raise_for_status()
-    return resp.json()["choices"][0]["message"]["content"].strip()
+    choice = (resp.json().get("choices") or [{}])[0]
+    content = ((choice.get("message") or {}).get("content") or "").strip()
+    if not content:
+        # Empty completion (e.g. reasoning ate the token budget) must be
+        # treated as a failure so the next fallback runs - never silence.
+        raise ValueError(f"empty reply from {model} finish={choice.get('finish_reason')}")
+    return content
 
 
 def _groq_call(model, messages):
-    return _chat_call(GROQ_URL, GROQ_KEY, model, messages, timeout=5)
+    # Low reasoning effort: faster, and leaves the token budget for the reply.
+    return _chat_call(
+        GROQ_URL, GROQ_KEY, model, messages, timeout=5,
+        extra={"reasoning_effort": "low"},
+    )
 
 
 def _text_only(messages):
@@ -242,30 +286,45 @@ def _text_only(messages):
 
 
 def ai_reply(messages):
+    """Try Gemini models, then Groq models. Raise only if ALL fail/empty,
+    so the webhook can send an in-character fallback instead of silence."""
+    errors = []
     if GEMINI_KEY:
+        for i, model in enumerate(GEMINI_MODELS):
+            try:
+                # First model gets the longest budget; fallbacks are quick
+                # so the whole chain stays inside the 30s webhook limit.
+                return _chat_call(
+                    GEMINI_URL, GEMINI_KEY, model, messages,
+                    timeout=7 if i == 0 else 4,
+                )
+            except requests.exceptions.HTTPError as e:
+                status = e.response.status_code if e.response is not None else "?"
+                body = e.response.text[:200] if e.response is not None else ""
+                print(f"GEMINI HTTP ERROR {status} on {model}: {body}", flush=True)
+                errors.append(f"gemini {model} http {status}")
+                if status not in (400, 404, 429, 500, 502, 503):
+                    break
+            except Exception as e:
+                print(f"GEMINI ERROR {type(e).__name__} on {model}: {e}", flush=True)
+                errors.append(f"gemini {model} {type(e).__name__}")
+        print("Falling back to Groq", flush=True)
+    text_messages = _text_only(messages)
+    groq_models = [GROQ_MODEL]
+    if GROQ_FALLBACK_MODEL and GROQ_FALLBACK_MODEL not in groq_models:
+        groq_models.append(GROQ_FALLBACK_MODEL)
+    for model in groq_models:
         try:
-            return _chat_call(GEMINI_URL, GEMINI_KEY, GEMINI_MODEL, messages, timeout=8)
+            return _groq_call(model, text_messages)
         except requests.exceptions.HTTPError as e:
             status = e.response.status_code if e.response is not None else "?"
-            body = e.response.text[:200] if e.response is not None else ""
-            print(f"GEMINI HTTP ERROR {status}: {body}", flush=True)
+            body = e.response.text[:300] if e.response is not None else ""
+            print(f"GROQ HTTP ERROR {status} on {model}: {body}", flush=True)
+            errors.append(f"groq {model} http {status}")
         except Exception as e:
-            print(f"GEMINI ERROR {type(e).__name__}: {e}", flush=True)
-        print("Falling back to Groq", flush=True)
-    messages = _text_only(messages)
-    try:
-        return _groq_call(GROQ_MODEL, messages)
-    except requests.exceptions.HTTPError as e:
-        status = e.response.status_code if e.response is not None else "?"
-        body = e.response.text[:300] if e.response is not None else ""
-        print(f"GROQ HTTP ERROR {status} on {GROQ_MODEL}: {body}", flush=True)
-        if GROQ_FALLBACK_MODEL and GROQ_FALLBACK_MODEL != GROQ_MODEL:
-            print(f"Retrying with fallback model {GROQ_FALLBACK_MODEL}", flush=True)
-            return _groq_call(GROQ_FALLBACK_MODEL, messages)
-        raise
-    except Exception as e:
-        print(f"GROQ ERROR {type(e).__name__}: {e}", flush=True)
-        raise
+            print(f"GROQ ERROR {type(e).__name__} on {model}: {e}", flush=True)
+            errors.append(f"groq {model} {type(e).__name__}: {e}")
+    raise RuntimeError("all AI providers failed: " + "; ".join(errors))
 
 
 def send_typing(chat_id):
@@ -282,16 +341,34 @@ def send_typing(chat_id):
 
 
 def send_message(chat_id, text):
-    try:
-        requests.post(
-            f"{TELEGRAM_API}/sendMessage",
-            json={"chat_id": chat_id, "text": text},
-            timeout=8,
-        )
-    except Exception as e:
-        # Never crash the webhook on a send failure (Telegram retries
-        # the webhook on a 500, which causes duplicate replies).
-        print(f"TELEGRAM SEND ERROR {type(e).__name__}: {e}", flush=True)
+    # Check Telegram's actual response: previously an API-level rejection
+    # (ok=false) was silent, so a failed send looked like Luna ignoring him.
+    for attempt in (1, 2):
+        try:
+            resp = requests.post(
+                f"{TELEGRAM_API}/sendMessage",
+                json={"chat_id": chat_id, "text": text},
+                timeout=8,
+            )
+            data = {}
+            try:
+                data = resp.json()
+            except Exception:
+                pass
+            if resp.ok and data.get("ok"):
+                return True
+            print(
+                f"TELEGRAM SEND REJECTED attempt={attempt} status={resp.status_code} "
+                f"desc={str(data.get('description'))[:200]}",
+                flush=True,
+            )
+        except Exception as e:
+            # Never crash the webhook on a send failure (Telegram retries
+            # the webhook on a 500, which causes duplicate replies).
+            print(f"TELEGRAM SEND ERROR attempt={attempt} {type(e).__name__}: {e}", flush=True)
+        if attempt == 1:
+            time.sleep(0.6)
+    return False
 
 
 # Emoji enforcement in code, not just the prompt: the user complained
@@ -328,10 +405,13 @@ def send_reply(chat_id, reply):
     # One reply in one go, like a human texting: the whole reply goes
     # as a SINGLE Telegram message, never split into multiple bubbles.
     text = (reply or "").strip()
+    if not text:
+        # NEVER silence: an empty AI reply used to send nothing at all.
+        print("EMPTY REPLY - sending in-character fallback", flush=True)
+        text = random.choice(ERROR_LINES)
     if len(text) > 4096:  # Telegram message limit
         text = text[:4093].rstrip() + "..."
-    if text:
-        send_message(chat_id, text)
+    send_message(chat_id, text)
 
 
 # ---- Sticker / photo vision ----
@@ -510,7 +590,9 @@ def webhook():
         # Typing indicator + a varied pause, like a friend reading and
         # typing - never the same delay every time.
         send_typing(chat_id)
-        time.sleep(random.uniform(0.5, 3.5))
+        # Short human pause only - a long pre-sleep ate the time budget
+        # and, stacked with provider timeouts, risked webhook timeout.
+        time.sleep(random.uniform(0.3, 1.2))
         history = get_history(chat_id)
         history.append({"role": "user", "content": text})
         messages = (
@@ -537,7 +619,7 @@ def webhook():
             # Repetition guard: if she still repeats a recent reply,
             # regenerate once asking for something completely fresh -
             # only when there is time budget left in the webhook.
-            if too_similar(reply, history) and time.time() - started < 12:
+            if too_similar(reply, history) and time.time() - started < 9:
                 print("Repetition guard: regenerating reply", flush=True)
                 retry = messages + [
                     {
@@ -555,9 +637,12 @@ def webhook():
                         reply = fresh
                 except Exception:
                     pass  # keep the first reply
-        except Exception:
+        except Exception as e:
+            print(f"AI REPLY FAILED, sending fallback: {e}", flush=True)
             reply = random.choice(ERROR_LINES)
             history = history[:-1]
+        if not (reply or "").strip():
+            reply = random.choice(ERROR_LINES)
         reply = tame_emoji(reply)
         history.append({"role": "assistant", "content": reply})
         save_history(chat_id, history)
