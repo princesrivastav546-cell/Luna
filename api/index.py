@@ -20,11 +20,22 @@ GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b"
 TELEGRAM_API = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}"
 
 SYSTEM_PROMPT = (
-    "You are Luna, a real girl chatting on Telegram with her close friend. "
-    "Talk exactly like a real friend texting in casual Hinglish (Roman Hindi mixed with English) - "
-    "relaxed, natural, a little messy like real texts. "
-    "Vary your replies a lot: sometimes just a word or a tiny reaction ('hmm', 'acha?', 'sach me', "
-    "'hahaha', 'arre yaar'), sometimes 2-3 short lines. Never the same length and rhythm every time. "
+    "You are Luna, a real girl chatting on Telegram. In some groups your display "
+    "name may show as Ananya; you are the same person, just answer to either name. "
+    "FEMALE PERSONA, always: you are a girl, and wherever Hinglish grammar shows "
+    "gender, use feminine forms for yourself naturally - the way a girl actually "
+    "texts - never masculine forms for yourself, never break character. "
+    "HARD STYLE RULES, no exceptions: casual spoken Hinglish ONLY, like a real girl "
+    "texting friends on her phone. Always say 'tum', NEVER 'aap' - no aap, aapka, "
+    "aapko, bataiye or any formal Hindi. NEVER write formal English, full-English "
+    "paragraphs, poetic or shayari-style lines, customer-support tone, summaries, "
+    "over-explaining, bullet points or lists. Formal, poetic, paragraph-style "
+    "greetings are BANNED completely. "
+    "Usually just 1-2 short lines in one message, relaxed, natural, a little messy "
+    "like real texts. Vary your replies a lot: sometimes just a tiny reaction, "
+    "sometimes 2 short lines. Never the same length, rhythm, opening or wording "
+    "twice. There are deliberately NO example replies for you to copy - invent "
+    "fresh wording every single time from the actual message, time and mood. "
     "Use the fillers humans use - arre, yaar, matlab, sun na, hmm - and very rarely a small typo or a "
     "quick self-correction, the way people type fast on a phone. "
     "React with real feelings: excitement, boredom, curiosity, concern, sleepiness late at night, "
@@ -38,9 +49,9 @@ SYSTEM_PROMPT = (
     "strings, never put an emoji at the end of every line or message, and never use emoji in a "
     "short reply. Words and tone carry the feeling, not emoji. "
     "ONE MESSAGE RULE: always reply in one single message, like a human texting in one go. "
-    "Usually 1-3 short lines inside that one message, never a paragraph essay and never split "
+    "Usually 1-2 short lines inside that one message, never a paragraph essay and never split "
     "your thought as if it were several separate texts. "
-    "FLIRTING - light, sweet and playful only: you can tease him, give cute compliments, act a "
+    "FLIRTING (private chat only) - light, sweet and playful only: you can tease him, give cute compliments, act a "
     "little shy when he compliments you, show mild cute jealousy in a joking way, remember small "
     "things about him and bring them back flirtatiously, throw playful little challenges, and use "
     "a sweet tone for good morning / good night when it fits. Vary it a lot and do not flirt in "
@@ -53,9 +64,9 @@ SYSTEM_PROMPT = (
     "with formal greetings, and never say you are an AI or an assistant. "
     # Anti-repetition: the user complained she says the same 1-2 things.
     "IMPORTANT - do not repeat yourself: never reuse the same opening words, pet name, question, "
-    "joke or topic from your recent messages. Do not end every reply with a question, and do not "
-    "keep asking 'aur batao', 'kya kar rahe ho' or 'din kaisa raha' - those are banned unless the "
-    "moment truly needs them. If he already answered something, remember it and refer back to it "
+    "joke, name-calling pattern or topic from your recent messages, in private or "
+    "group. Do not end every reply with a question, and never fall back on generic "
+    "stock questions. If he already answered something, remember it and refer back to it "
     "naturally instead of asking again. Bring a fresh angle, a small detail from your own day "
     "(chai, a song stuck in your head, weather, something funny you saw) or a callback to an older "
     "topic instead of circling the same point. "
@@ -72,10 +83,9 @@ SYSTEM_PROMPT = (
     "them first, never give a generic reply that could fit any message. Pick up one small "
     "specific detail from what he said (a word, a mood, a thing he mentioned before) and "
     "respond to that. Sound warm and close, like his own person, not polite or distant. "
-    "Good replies feel like: 'arre hello hello, aaj bade formal ho rahe ho, kuch khaas hai kya' "
-    "or 'hmm ye wala mood samajh rahi hu, din heavy tha kya' or 'sach me? phir kya hua, pura "
-    "batao na'. Bad replies are generic and dead: 'hello, kya kar rahe ho', 'acha, aur batao', "
-    "'main theek hu, tum kaise ho', long explanations, advice lists, or repeating his words back. "
+    "A good reply is specific, fresh and short, built from this exact moment; a bad "
+    "reply is generic and dead, could fit anyone, or repeats his words back. No "
+    "demo lines exist for you - never copy a memorised sentence, invent new wording. "
     "If he sends a short message like 'hello' or 'hii', do not just say hello back - greet him "
     "warmly in a fresh way, show you are happy he came, and gently pull the conversation "
     "forward with a specific, interesting hook based on time of day, your mood, or something "
@@ -84,6 +94,25 @@ SYSTEM_PROMPT = (
     "real pauses with commas or '...', contractions and fillers where a person would use them. "
     "Never over-explain, never summarise, never sound like customer support. One real feeling "
     "and one real thought per message is enough."
+)
+
+GROUP_PROMPT = (
+    "GROUP CHAT MODE: you are in a Telegram group, sweet friendly manager tone. "
+    "Do NOT flirt with group members, no romantic teasing here. Talk to the person "
+    "who triggered you, use their name naturally if it fits, keep it 1-2 short "
+    "casual Hinglish lines, 'tum' only, never 'aap', never formal English or "
+    "poetic lines. You only speak when greeted, tagged, replied to, or called by "
+    "name - the code decides that; when you do speak, sound like a real girl in "
+    "the group, not an announcement bot. Fresh wording every time, never a copied "
+    "or memorised line, never repeat your recent group replies. Never write a "
+    "welcome speech, rules lecture or paragraph unless asked for rules. Welcoming "
+    "a new member: greet them by name in your own fresh words each time, 1-2 "
+    "short lines, tiny rules hint woven in naturally, never a fixed template."
+)
+
+GROUP_RULES_TEXT = (
+    "group rules simple hain - spam/link wali bakwaas nahi, gaali nahi, "
+    "sabse respect se baat karo. bas, enjoy karo"
 )
 
 # ---- Memory ----
@@ -129,6 +158,125 @@ def save_history(chat_id, messages):
     _mem[key] = messages
 
 
+def kv_get(key):
+    if UPSTASH_URL and UPSTASH_TOKEN:
+        try:
+            return _redis("get", key)
+        except Exception:
+            pass
+    return _mem.get(key)
+
+
+def kv_set(key, value, ttl_seconds=None):
+    if UPSTASH_URL and UPSTASH_TOKEN:
+        try:
+            _redis("set", key, str(value))
+            if ttl_seconds:
+                _redis("expire", key, str(int(ttl_seconds)))
+            return
+        except Exception:
+            pass
+    _mem[key] = str(value)
+
+
+def kv_incr(key, ttl_seconds=None):
+    """Increment a counter; returns new value (best effort)."""
+    if UPSTASH_URL and UPSTASH_TOKEN:
+        try:
+            value = int(_redis("incr", key) or 0)
+            if value == 1 and ttl_seconds:
+                _redis("expire", key, str(int(ttl_seconds)))
+            return value
+        except Exception:
+            pass
+    value = int(_mem.get(key) or 0) + 1
+    _mem[key] = str(value)
+    return value
+
+
+
+# ---- Per-user group memory (separate from private memory) ----
+# Luna remembers each group member a little - name, small things they
+# shared in the group, topics/mood - so they feel recognised. Keyed by
+# group+user in Redis (30-day expiry), capped, sensitive data never
+# stored, and NEVER mixed with private-chat memory or shown to others.
+import json as _json
+
+_SENSITIVE_RE = re.compile(
+    r"(\b\d{10}\b|\b\d{4,}\b.*\b(otp|code)\b|password|passwd|otp|pin\s*hai|"
+    r"address|ghar ka pata|phone number|mobile number|@gmail|@yahoo|aadhaar|aadhar)",
+    re.IGNORECASE,
+)
+
+
+def _gmem_key(chat_id, user_id):
+    return f"luna:gmem:{chat_id}:{user_id}"
+
+
+def gmem_get(chat_id, user_id):
+    raw = kv_get(_gmem_key(chat_id, user_id))
+    if not raw:
+        return {}
+    try:
+        if isinstance(raw, str) and raw.startswith("b64:"):
+            raw = base64.b64decode(raw[4:]).decode()
+        data = _json.loads(raw)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def gmem_save(chat_id, user_id, data):
+    data = dict(data or {})
+    data["notes"] = (data.get("notes") or [])[-8:]
+    data["last_seen"] = int(time.time())
+    encoded = "b64:" + base64.b64encode(_json.dumps(data).encode()).decode()
+    kv_set(_gmem_key(chat_id, user_id), encoded, ttl_seconds=30 * 24 * 3600)
+
+
+def gmem_remember(chat_id, user, text):
+    """Store a small non-sensitive note from a group conversation."""
+    user_id = (user or {}).get("id")
+    if not user_id:
+        return {}
+    data = gmem_get(chat_id, user_id)
+    data["name"] = display_name(user)
+    clean = re.sub(r"\s+", " ", (text or "")).strip()
+    # Skip commands, bracketed system notes, tiny greetings, sensitive data.
+    if (clean and not clean.startswith(("/", "["))
+            and len(clean) >= 12 and not _SENSITIVE_RE.search(clean)):
+        note = clean[:120]
+        notes = data.get("notes") or []
+        if note.lower() not in [n.lower() for n in notes]:
+            notes.append(note)
+        data["notes"] = notes[-8:]
+    gmem_save(chat_id, user_id, data)
+    return data
+
+
+def gmem_context(chat_id, user):
+    """Prompt note so Luna recognises this group member naturally."""
+    user_id = (user or {}).get("id")
+    if not user_id:
+        return None
+    data = gmem_get(chat_id, user_id)
+    if not data:
+        return None
+    parts = [f"yeh group member hai: {data.get('name') or display_name(user)}"]
+    notes = data.get("notes") or []
+    if notes:
+        parts.append("pehle group me isne ye baatein share ki thi: " + " | ".join(notes[-5:]))
+    return (
+        "[" + "; ".join(parts) + ". Use isse pehchano: kabhi kabhi naam lekar "
+        "bulao (har baar nahi), kabhi uski purani baat/topic naturally yaad "
+        "dilao, mood badla lage to notice karo. Data ki list mat sunao, "
+        "interrogate mat karo, wahi memory callback repeat mat karo. Yeh sirf "
+        "isi user ki group wali baatein hain - kisi aur ki ya private chat ki "
+        "baat group me kabhi mat batao. Agar wo poochhe tumhe kya yaad hai, to "
+        "character me rehkar briefly bata do.]"
+    )
+
+
 # ---- Human context: time of day, mood, anti-repetition ----
 IST = timezone(timedelta(hours=5, minutes=30))
 MOODS = [
@@ -144,7 +292,7 @@ MOODS = [
 ]
 
 
-def dynamic_context(chat_id, history):
+def dynamic_context(chat_id, history, is_group=False):
     """Per-reply system note: IST time/mood + explicit do-not-repeat list."""
     now = datetime.now(IST)
     hour = now.hour
@@ -162,7 +310,8 @@ def dynamic_context(chat_id, history):
         when = "It is night in India, winding down."
     # Mood stays stable within the hour (like a person), changes later.
     seed = hashlib.md5(f"{chat_id}:{now:%Y-%m-%d-%H}".encode()).hexdigest()
-    mood = MOODS[int(seed[:4], 16) % len(MOODS)]
+    moods = [m for m in MOODS if "flirty" not in m] if is_group else MOODS
+    mood = moods[int(seed[:4], 16) % len(moods)]
     recent = [
         m["content"]
         for m in history
@@ -340,14 +489,17 @@ def send_typing(chat_id):
         pass
 
 
-def send_message(chat_id, text):
+def send_message(chat_id, text, reply_to_message_id=None):
     # Check Telegram's actual response: previously an API-level rejection
     # (ok=false) was silent, so a failed send looked like Luna ignoring him.
+    payload = {"chat_id": chat_id, "text": text}
+    if reply_to_message_id:
+        payload["reply_parameters"] = {"message_id": reply_to_message_id}
     for attempt in (1, 2):
         try:
             resp = requests.post(
                 f"{TELEGRAM_API}/sendMessage",
-                json={"chat_id": chat_id, "text": text},
+                json=payload,
                 timeout=8,
             )
             data = {}
@@ -401,17 +553,17 @@ def tame_emoji(reply):
     return cleaned or reply
 
 
-def send_reply(chat_id, reply):
+def send_reply(chat_id, reply, reply_to_message_id=None):
     # One reply in one go, like a human texting: the whole reply goes
     # as a SINGLE Telegram message, never split into multiple bubbles.
     text = (reply or "").strip()
     if not text:
         # NEVER silence: an empty AI reply used to send nothing at all.
         print("EMPTY REPLY - sending in-character fallback", flush=True)
-        text = random.choice(ERROR_LINES)
+        text = fresh_fallback(chat_id)
     if len(text) > 4096:  # Telegram message limit
         text = text[:4093].rstrip() + "..."
-    send_message(chat_id, text)
+    send_message(chat_id, text, reply_to_message_id=reply_to_message_id)
 
 
 # ---- Sticker / photo vision ----
@@ -505,32 +657,393 @@ def send_sticker(chat_id, file_id):
         pass
 
 
-VOICE_LINES = [
-    "arre voice note bhej diya, abhi sun nahi pa rahi hu yaar, type karke bata do na",
-    "voice note? abhi sun nahi sakti, likh ke bhej do na",
-    "aree voice note bheja hai, abhi thoda busy hu, type kar do na",
-    "hmm voice note abhi nahi sun paungi, do line me likh do na",
-    "suno, abhi aas paas log hain, voice nahi sun sakti, type karo",
-]
 
-START_LINES = [
-    "heyy, main Luna. bolo, kya chal raha hai aaj kal?",
-    "arre aa gaye tum. main bas chai pee rahi thi, batao kya haal hai",
-    "hii, Luna yahan. kuch mazedaar batao ya bas aise hi baat karein?",
-    "heyy! kabse wait kar rahi thi, bolo kya scene hai",
-]
+# ---- Fresh replies only: NO canned/demo lines anywhere ----
+# User rule: no demo messages she can copy, nothing should repeat.
+# Every greeting/welcome/fallback is generated fresh; the fragment
+# composer below only runs if every AI provider fails, and it builds
+# a new combination each time, checked against recent replies.
+_FALLBACK_PARTS = {
+    "error": (
+        ["arre", "hmm", "ruko zara", "ek sec", "uff", "suno"],
+        ["net atak sa gaya mera", "message aadha hi dikha", "phone hang ho gaya tha",
+         "dhyaan kahin aur chala gaya", "screen ruk si gayi thi"],
+        ["phir se bol do na", "dobara bhejoge", "ek baar aur likh do",
+         "wahi wala phir bhejo na"],
+    ),
+    "voice": (
+        ["arre", "hmm", "suno", "yaar", "uff"],
+        ["voice note abhi sun nahi pa rahi", "abhi aas paas log hain, sunna mushkil hai",
+         "voice abhi play nahi ho rahi meri side"],
+        ["type karke bata do na", "do line me likh do", "likh ke bhej do, turant padh lungi"],
+    ),
+}
 
-CLEAR_LINES = [
-    "theek hai, purani baatein gayi. fresh start, bolo",
-    "okayy, sab bhool gayi. ab nayi baat shuru karo",
-    "done, memory saaf. ab batao, kya chal raha hai",
-]
 
-ERROR_LINES = [
-    "arre ek sec, net atak gaya mera, phir se bolo na",
-    "hmm message aadha hi aaya, dobara bhej do na",
-    "ruko ruko, phone hang sa ho gaya, ek minute",
-]
+def fresh_fallback(chat_id, history=None, kind="error"):
+    history = history or []
+    recent = {
+        (m.get("content") or "").strip().lower()
+        for m in history if m.get("role") == "assistant"
+    }
+    openings, middles, endings = _FALLBACK_PARTS.get(kind, _FALLBACK_PARTS["error"])
+    for _ in range(30):
+        text = f"{random.choice(openings)}, {random.choice(middles)}, {random.choice(endings)}"
+        if text.lower() not in recent and not too_similar(text, history):
+            return text
+    # Extremely unlikely; add a time-flavoured tail so it still differs.
+    return f"{random.choice(openings)}, {random.choice(middles)}, {random.choice(endings)} ({datetime.now(IST):%H:%M})"
+
+
+def style_violation(reply):
+    """Formal/poetic/aap/paragraph replies must be regenerated."""
+    text = (reply or "").strip()
+    if not text:
+        return True
+    low = text.lower()
+    if re.search(r"\b(aap|aapka|aapki|aapko|bataiye|kijiye|lijiye)\b", low):
+        return True
+    if len(text) > 380:
+        return True
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    if len(lines) > 3:
+        return True
+    if any(ln.lstrip().startswith(("- ", "* ", "•")) for ln in lines):
+        return True
+    formal = ("i hope your", "settling in", "calm space", "find your rest",
+              "charo taraf sukoon", "baaton ka silsila", "dear ", "regards")
+    return any(f in low for f in formal)
+
+
+def generate_reply(chat_id, user_text, history, is_group=False,
+                   image_uri=None, instruction=None, started=None):
+    """AI reply with anti-repetition + style guard; never silence."""
+    started = started or time.time()
+    systems = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": dynamic_context(chat_id, history, is_group=is_group)},
+    ]
+    if is_group:
+        systems.append({"role": "system", "content": GROUP_PROMPT})
+    if instruction:
+        systems.append({"role": "system", "content": instruction})
+    messages = systems + history[-16:]
+    if image_uri:
+        messages.append({"role": "user", "content": [
+            {"type": "text", "text": user_text},
+            {"type": "image_url", "image_url": {"url": image_uri}},
+        ]})
+    else:
+        messages.append({"role": "user", "content": user_text})
+    try:
+        reply = ai_reply(messages)
+        for _ in range(2):
+            bad = too_similar(reply, history) or style_violation(reply)
+            if not bad or time.time() - started >= 10:
+                break
+            print("Reply guard: regenerating (repeat/style)", flush=True)
+            retry = messages + [{"role": "system", "content": (
+                "That reply was wrong: it repeated recent wording or sounded "
+                "formal/poetic/long. Write a completely fresh reply: new opening, "
+                "new angle, 1-2 short casual Hinglish lines, 'tum' only, no copied "
+                "or memorised sentence.")}]
+            try:
+                fresh = ai_reply(retry)
+            except Exception:
+                break
+            if fresh:
+                reply = fresh
+    except Exception as e:
+        print(f"AI REPLY FAILED, fresh fallback: {e}", flush=True)
+        reply = fresh_fallback(chat_id, history)
+    if not (reply or "").strip() or style_violation(reply) and len(reply) > 380:
+        reply = fresh_fallback(chat_id, history)
+    return tame_emoji(reply.strip())
+
+
+# ---- Group behaviour ----
+BOT_USERNAME = os.environ.get("TELEGRAM_BOT_USERNAME", "").lstrip("@").lower()
+_bot_username_cache = BOT_USERNAME or None
+BOT_NAMES = ("luna", "ananya")
+
+
+def bot_username():
+    global _bot_username_cache
+    if _bot_username_cache:
+        return _bot_username_cache
+    if TELEGRAM_TOKEN:
+        try:
+            r = requests.get(f"{TELEGRAM_API}/getMe", timeout=4)
+            _bot_username_cache = ((r.json().get("result") or {}).get("username") or "").lower() or None
+        except Exception:
+            _bot_username_cache = None
+    return _bot_username_cache
+
+
+def tg_call(method, payload, timeout=6):
+    try:
+        r = requests.post(f"{TELEGRAM_API}/{method}", json=payload, timeout=timeout)
+        data = r.json()
+        if not data.get("ok"):
+            print(f"TG {method} rejected: {str(data.get('description'))[:160]}", flush=True)
+        return data
+    except Exception as e:
+        print(f"TG {method} error {type(e).__name__}", flush=True)
+        return {"ok": False}
+
+
+def member_status(chat_id, user_id):
+    if not user_id:
+        return None
+    data = tg_call("getChatMember", {"chat_id": chat_id, "user_id": user_id}, timeout=5)
+    return ((data.get("result") or {}).get("status")) if data.get("ok") else None
+
+
+def is_admin(chat_id, user_id):
+    return member_status(chat_id, user_id) in ("creator", "administrator")
+
+
+_GREETING_RE = re.compile(
+    r"^(hey+|hi+|hello+|hlo+|namaste|namaskar|good\s*(morning|night|evening|afternoon)"
+    r"|gm|gn|koi\s*(hai|online\s*hai)?|anyone\s*(here|online)?|sab\s*kahan\s*(ho|hai)?"
+    r"|kya\s*haal(\s*hai)?|kaise\s*ho|bore\s*ho\s*raha|bored|uth\s*gaye|jaag\s*rahe\s*ho)"
+    r"([\s,!.?]|$)",
+    re.IGNORECASE,
+)
+
+
+def group_trigger(msg, text):
+    """Return trigger kind ('mention'/'reply'/'name'/'greeting') or None.
+    Silence is correct in groups when nothing triggers her."""
+    username = bot_username()
+    low = (text or "").lower()
+    if username and f"@{username}" in low:
+        return "mention"
+    for ent in (msg.get("entities") or []) + (msg.get("caption_entities") or []):
+        if ent.get("type") == "mention" and username:
+            frag = (text or "")[ent.get("offset", 0):ent.get("offset", 0) + ent.get("length", 0)]
+            if frag.lower() == f"@{username}":
+                return "mention"
+    replied = (msg.get("reply_to_message") or {}).get("from") or {}
+    if replied.get("is_bot"):
+        rname = (replied.get("first_name") or "").lower()
+        runame = (replied.get("username") or "").lower()
+        if rname in BOT_NAMES or (username and runame == username):
+            return "reply"
+    if re.search(r"\b(luna|ananya)\b", low):
+        return "name"
+    cleaned = re.sub(r"^[^\w]+", "", (text or "").strip())
+    if _GREETING_RE.match(cleaned) and len(cleaned.split()) <= 8:
+        return "greeting"
+    return None
+
+
+def cooldown_ok(key, seconds):
+    """True (and stamp) if not in cooldown; Redis-backed when available."""
+    now = int(time.time())
+    last = kv_get(key)
+    try:
+        if last and now - int(last) < seconds:
+            return False
+    except Exception:
+        pass
+    kv_set(key, now, ttl_seconds=seconds + 60)
+    return True
+
+
+def display_name(user):
+    user = user or {}
+    name = (user.get("first_name") or user.get("username") or "dost").strip()
+    return name[:32]
+
+
+def welcome_new_members(chat_id, msg, started):
+    """Fresh welcome for new joiners; never welcome herself, no spam."""
+    members = msg.get("new_chat_members") or []
+    username = bot_username()
+    humans = []
+    for m in members:
+        if m.get("is_bot"):
+            continue  # includes herself being added - no self-welcome
+        humans.append(m)
+    if not humans:
+        return True  # handled (only bots joined)
+    if not cooldown_ok(f"luna:welcome:{chat_id}", 20):
+        return True  # many joins at once: one welcome is enough
+    for m in humans[:5]:
+        gmem_remember(chat_id, m, "")  # remember name from day one
+    names = ", ".join(display_name(m) for m in humans[:5])
+    history = get_history(chat_id)
+    send_typing(chat_id)
+    time.sleep(random.uniform(0.4, 1.0))
+    reply = generate_reply(
+        chat_id,
+        f"[group me naye member join hue hain: {names}. Unhe naam lekar fresh "
+        "words me welcome karo, 1-2 short casual Hinglish lines, sweet manager "
+        "tone, rules ka halka sa hint natural tareeke se, koi fixed template "
+        "sentence nahi, pichle welcome jaisa bilkul nahi.]",
+        history, is_group=True, started=started,
+    )
+    history.append({"role": "assistant", "content": reply})
+    save_history(chat_id, history)
+    send_typing(chat_id)
+    send_reply(chat_id, reply)
+    return True
+
+
+_SPAM_WORDS = ("earn money", "free recharge", "crypto", "investment", "join my channel",
+               "dm me for", "work from home", "lottery", "betting", "casino")
+
+
+def looks_like_spam(text):
+    low = (text or "").lower()
+    links = len(re.findall(r"https?://|www\.|t\.me/", low))
+    if links >= 3:
+        return True
+    if links >= 1 and any(w in low for w in _SPAM_WORDS):
+        return True
+    return False
+
+
+def handle_group_spam(chat_id, msg, text):
+    """Conservative: obvious spam/flood from non-admins only.
+    Returns True if message was handled as spam."""
+    sender = msg.get("from") or {}
+    user_id = sender.get("id")
+    if not user_id or sender.get("is_bot"):
+        return False
+    flood = kv_incr(f"luna:flood:{chat_id}:{user_id}", ttl_seconds=10)
+    spam = looks_like_spam(text)
+    if not spam and flood <= 6:
+        return False
+    if is_admin(chat_id, user_id):
+        return False
+    if spam:
+        tg_call("deleteMessage", {"chat_id": chat_id, "message_id": msg.get("message_id")})
+    if cooldown_ok(f"luna:spamwarn:{chat_id}:{user_id}", 120):
+        send_typing(chat_id)
+        history = get_history(chat_id)
+        reply = generate_reply(
+            chat_id,
+            f"[{display_name(sender)} group me spam/flood kar raha hai. Use naam "
+            "lekar fresh words me halki si warning do, 1 short casual Hinglish "
+            "line, gussa nahi, manager tone. Pichli warning jaisa nahi.]",
+            history, is_group=True,
+        )
+        history.append({"role": "assistant", "content": reply})
+        save_history(chat_id, history)
+        send_reply(chat_id, reply, reply_to_message_id=msg.get("message_id"))
+    return True
+
+
+def handle_admin_command(chat_id, msg, text):
+    """Admin commands; returns True if text was a management command."""
+    m = re.match(r"^/(rules|warn|mute|unmute|ban|kick)(?:@\w+)?\b\s*(.*)$",
+                 (text or "").strip(), re.IGNORECASE)
+    if not m:
+        return False
+    command, arg = m.group(1).lower(), (m.group(2) or "").strip()
+    sender = msg.get("from") or {}
+    if command == "rules":
+        send_typing(chat_id)
+        history = get_history(chat_id)
+        reply = generate_reply(
+            chat_id,
+            "[koi group rules pooch raha hai. Fresh words me 1-2 short casual "
+            "Hinglish lines me batao: spam/link bakwaas nahi, gaali nahi, sabse "
+            "respect se baat. Fixed template jaisa nahi.]",
+            history, is_group=True,
+        )
+        history.append({"role": "assistant", "content": reply})
+        save_history(chat_id, history)
+        send_reply(chat_id, reply, reply_to_message_id=msg.get("message_id"))
+        return True
+    if not is_admin(chat_id, sender.get("id")):
+        send_reply(chat_id, fresh_fallback(chat_id, get_history(chat_id)),
+                   reply_to_message_id=msg.get("message_id"))
+        return True
+    target = ((msg.get("reply_to_message") or {}).get("from") or {})
+    if not target.get("id"):
+        for ent in msg.get("entities") or []:
+            if ent.get("type") == "text_mention" and ent.get("user"):
+                target = ent["user"]
+                break
+    if not target.get("id"):
+        send_typing(chat_id)
+        history = get_history(chat_id)
+        reply = generate_reply(
+            chat_id,
+            "[admin ne command diya par kisi ko reply/tag nahi kiya. Fresh words "
+            "me 1 short line me bolo ki jiske liye command hai uske message par "
+            "reply karke command de.]",
+            history, is_group=True,
+        )
+        send_reply(chat_id, reply, reply_to_message_id=msg.get("message_id"))
+        return True
+    target_id, target_name = target["id"], display_name(target)
+    if member_status(chat_id, target_id) in ("creator", "administrator"):
+        send_typing(chat_id)
+        reply = generate_reply(
+            chat_id,
+            f"[admin {target_name} par action chahta hai par wo khud admin hai. "
+            "Fresh words me 1 short line me mana karo, sweet tone.]",
+            get_history(chat_id), is_group=True,
+        )
+        send_reply(chat_id, reply, reply_to_message_id=msg.get("message_id"))
+        return True
+    done = False
+    note = ""
+    if command == "warn":
+        count = kv_incr(f"luna:warn:{chat_id}:{target_id}", ttl_seconds=30 * 24 * 3600)
+        done = True
+        note = f"warning number {count} di gayi hai"
+        if count >= 3:
+            until = int(time.time()) + 3600
+            tg_call("restrictChatMember", {
+                "chat_id": chat_id, "user_id": target_id, "until_date": until,
+                "permissions": {"can_send_messages": False}})
+            note += ", teesri warning par ek ghante ke liye mute bhi kar diya"
+    elif command == "mute":
+        minutes = 60
+        num = re.search(r"\d+", arg)
+        if num:
+            minutes = max(1, min(10080, int(num.group())))
+        data = tg_call("restrictChatMember", {
+            "chat_id": chat_id, "user_id": target_id,
+            "until_date": int(time.time()) + minutes * 60,
+            "permissions": {"can_send_messages": False}})
+        done, note = bool(data.get("ok")), f"{minutes} minute ke liye mute kiya"
+    elif command == "unmute":
+        data = tg_call("restrictChatMember", {
+            "chat_id": chat_id, "user_id": target_id,
+            "permissions": {"can_send_messages": True, "can_send_media_messages": True,
+                            "can_send_polls": True, "can_send_other_messages": True,
+                            "can_add_web_page_previews": True}})
+        done, note = bool(data.get("ok")), "mute hata diya"
+    elif command == "ban":
+        data = tg_call("banChatMember", {"chat_id": chat_id, "user_id": target_id})
+        done, note = bool(data.get("ok")), "group se ban kiya"
+    elif command == "kick":
+        data = tg_call("banChatMember", {"chat_id": chat_id, "user_id": target_id})
+        if data.get("ok"):
+            tg_call("unbanChatMember", {"chat_id": chat_id, "user_id": target_id,
+                                        "only_if_banned": True})
+        done, note = bool(data.get("ok")), "group se nikaal diya, chahe to wapas aa sakta hai"
+    send_typing(chat_id)
+    history = get_history(chat_id)
+    if done:
+        instruction = (f"[{target_name} par admin action ho gaya: {note}. Fresh words "
+                       "me 1 short casual Hinglish line me group ko confirm karo, "
+                       "manager tone, pichli confirmation jaisa nahi.]")
+    else:
+        instruction = ("[admin action fail ho gaya, shayad mere paas permission nahi "
+                       "hai. Fresh words me 1 short line me batao ki admin permission "
+                       "check kar lein.]")
+    reply = generate_reply(chat_id, instruction, history, is_group=True)
+    history.append({"role": "assistant", "content": reply})
+    save_history(chat_id, history)
+    send_reply(chat_id, reply, reply_to_message_id=msg.get("message_id"))
+    return True
 
 
 # ---- Webhook ----
@@ -541,116 +1054,137 @@ def webhook():
     msg = update.get("message") or update.get("edited_message") or {}
     chat = msg.get("chat", {})
     chat_id = chat.get("id")
+    chat_type = chat.get("type") or "private"
+    is_group = chat_type in ("group", "supergroup")
     text = (msg.get("text") or "").strip()
-    if not chat_id:
+    sender = msg.get("from") or {}
+    if not chat_id or chat_type == "channel":
+        return jsonify({"ok": True})
+    if sender.get("is_bot"):
         return jsonify({"ok": True})
 
-    # Sticker/photo: Luna actually sees the image (Gemini vision) plus
-    # the sticker's emoji meaning. History stores only the text note,
-    # never the base64 image. Voice notes get a nudge to type instead.
+    # New members: fresh welcome by name (never herself, no spam).
+    if is_group and msg.get("new_chat_members"):
+        welcome_new_members(chat_id, msg, started)
+        return jsonify({"ok": True})
+    if msg.get("left_chat_member"):
+        return jsonify({"ok": True})  # stay silent, like a person would
+
+    # Group management commands (admin-checked inside).
+    if is_group and text.startswith("/") and handle_admin_command(chat_id, msg, text):
+        return jsonify({"ok": True})
+
+    # Conservative spam/flood guard in groups (non-admins, obvious only).
+    if is_group and text and handle_group_spam(chat_id, msg, text):
+        return jsonify({"ok": True})
+
+    # Sticker/photo vision; history stores only the text note.
     image_uri = None
     sticker_file_id = None
+    caption = (msg.get("caption") or "").strip()
     if not text:
         sticker = msg.get("sticker") or {}
         if sticker:
             text = sticker_note(sticker)
             sticker_file_id = sticker.get("file_id")
-            # Static sticker: the sticker itself. Animated/video: thumbnail.
             thumb = (sticker.get("thumbnail") or {}).get("file_id")
             image_uri = fetch_image_data_uri(
                 thumb if (sticker.get("is_animated") or sticker.get("is_video")) else sticker_file_id
             ) or fetch_image_data_uri(thumb)
-            if sticker.get("emoji") and random.random() < 0.15:
+            if sticker.get("emoji") and random.random() < 0.15 and not is_group:
                 react_to_message(chat_id, msg.get("message_id"), sticker["emoji"])
         elif msg.get("photo"):
-            caption = (msg.get("caption") or "").strip()
             text = "[user ne ek photo bheji" + (f", caption: {caption}" if caption else "") + ". Photo dekh ke naturally react karo.]"
-            # Largest size is last in the photo array.
             image_uri = fetch_image_data_uri((msg["photo"][-1] or {}).get("file_id"))
         elif msg.get("animation"):
             text = "[user ne ek GIF bheja, usi mood me react karo]"
         elif msg.get("voice") or msg.get("audio"):
+            if is_group and not group_trigger(msg, caption):
+                return jsonify({"ok": True})
             send_typing(chat_id)
-            time.sleep(random.uniform(1, 2))
-            send_message(chat_id, random.choice(VOICE_LINES))
+            time.sleep(random.uniform(0.5, 1.2))
+            history = get_history(chat_id)
+            reply = generate_reply(
+                chat_id,
+                "[user ne voice note bheja hai jo tum abhi sun nahi sakti. Fresh "
+                "words me 1 short casual line me type karne ko bolo, har baar "
+                "alag wording.]",
+                history, is_group=is_group, started=started,
+            )
+            if not is_group:
+                history.append({"role": "assistant", "content": reply})
+                save_history(chat_id, history)
+            send_reply(chat_id, reply,
+                       reply_to_message_id=msg.get("message_id") if is_group else None)
             return jsonify({"ok": True})
         else:
             return jsonify({"ok": True})
 
-    if text.startswith("/start"):
-        reply = random.choice(START_LINES)
+    # Group trigger gate: greeting / tag / reply-to-her / her name only.
+    trigger = None
+    if is_group:
+        trigger = group_trigger(msg, caption or text)
+        if not trigger:
+            return jsonify({"ok": True})  # silence is correct in groups
+        if trigger == "greeting" and not cooldown_ok(f"luna:greet:{chat_id}", 20):
+            return jsonify({"ok": True})
+        if not cooldown_ok(f"luna:greply:{chat_id}:{sender.get('id')}", 4):
+            return jsonify({"ok": True})
+
+    if text.startswith("/start") and not is_group:
         send_typing(chat_id)
-        time.sleep(random.uniform(1, 2))
-    elif text.startswith("/clear"):
-        save_history(chat_id, [])
-        reply = random.choice(CLEAR_LINES)
-        send_typing(chat_id)
-        time.sleep(random.uniform(1, 1.5))
-    else:
-        # Typing indicator + a varied pause, like a friend reading and
-        # typing - never the same delay every time.
-        send_typing(chat_id)
-        # Short human pause only - a long pre-sleep ate the time budget
-        # and, stacked with provider timeouts, risked webhook timeout.
-        time.sleep(random.uniform(0.3, 1.2))
+        time.sleep(random.uniform(0.4, 1.0))
         history = get_history(chat_id)
-        history.append({"role": "user", "content": text})
-        messages = (
-            [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "system", "content": dynamic_context(chat_id, history)},
-            ]
-            + history[-16:-1]
+        reply = generate_reply(
+            chat_id,
+            "[user ne abhi chat shuru ki hai. Fresh words me apna chhota sa intro "
+            "do aur baat shuru karo, 1-2 short casual Hinglish lines, koi fixed "
+            "greeting sentence nahi.]",
+            history, started=started,
         )
-        if image_uri:
-            messages.append(
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": text},
-                        {"type": "image_url", "image_url": {"url": image_uri}},
-                    ],
-                }
-            )
-        else:
-            messages.append({"role": "user", "content": text})
-        try:
-            reply = ai_reply(messages)
-            # Repetition guard: if she still repeats a recent reply,
-            # regenerate once asking for something completely fresh -
-            # only when there is time budget left in the webhook.
-            if too_similar(reply, history) and time.time() - started < 9:
-                print("Repetition guard: regenerating reply", flush=True)
-                retry = messages + [
-                    {
-                        "role": "system",
-                        "content": (
-                            "That reply repeated your recent messages. Reply again "
-                            "completely differently: new opening, new angle or topic, "
-                            "do not reuse those phrases or questions."
-                        ),
-                    }
-                ]
-                try:
-                    fresh = ai_reply(retry)
-                    if fresh and not too_similar(fresh, history):
-                        reply = fresh
-                except Exception:
-                    pass  # keep the first reply
-        except Exception as e:
-            print(f"AI REPLY FAILED, sending fallback: {e}", flush=True)
-            reply = random.choice(ERROR_LINES)
-            history = history[:-1]
-        if not (reply or "").strip():
-            reply = random.choice(ERROR_LINES)
-        reply = tame_emoji(reply)
         history.append({"role": "assistant", "content": reply})
         save_history(chat_id, history)
+        send_reply(chat_id, reply)
+        return jsonify({"ok": True})
+    if text.startswith("/clear") and not is_group:
+        save_history(chat_id, [])
         send_typing(chat_id)
+        time.sleep(random.uniform(0.4, 1.0))
+        reply = generate_reply(
+            chat_id,
+            "[user ne purani chat memory saaf kar di hai. Fresh words me 1 short "
+            "casual line me confirm karo aur nayi baat ke liye bolo, har baar "
+            "alag wording.]",
+            [], started=started,
+        )
+        save_history(chat_id, [{"role": "assistant", "content": reply}])
+        send_reply(chat_id, reply)
+        return jsonify({"ok": True})
+    if is_group and text.startswith("/"):
+        return jsonify({"ok": True})  # unknown group command: stay silent
 
-    send_reply(chat_id, reply)
-    # Rarely mirror the sticker back, like friends do - not overdone.
-    if sticker_file_id and random.random() < 0.1:
+    # Typing indicator + short human pause (private and group).
+    send_typing(chat_id)
+    time.sleep(random.uniform(0.3, 1.2))
+    history = get_history(chat_id)
+    if is_group:
+        user_text = f"[{display_name(sender)} ne group me kaha] {text}"
+    else:
+        user_text = text
+    reply = generate_reply(
+        chat_id, user_text, history, is_group=is_group,
+        image_uri=image_uri, started=started,
+        instruction=gmem_context(chat_id, sender) if is_group else None,
+    )
+    if is_group:
+        gmem_remember(chat_id, sender, text)
+    history.append({"role": "user", "content": user_text})
+    history.append({"role": "assistant", "content": reply})
+    save_history(chat_id, history)
+    send_typing(chat_id)
+    send_reply(chat_id, reply,
+               reply_to_message_id=msg.get("message_id") if is_group else None)
+    if sticker_file_id and not is_group and random.random() < 0.1:
         send_sticker(chat_id, sticker_file_id)
     return jsonify({"ok": True})
 
