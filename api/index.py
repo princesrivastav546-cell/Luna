@@ -683,7 +683,7 @@ def send_sticker(chat_id, file_id):
 
 # ---- Fresh replies only: NO canned/demo lines anywhere ----
 # User rule: no demo messages she can copy, nothing should repeat.
-# Every greeting/welcome/fallback is generated fresh; the fragment
+# Every greeting/fallback is generated fresh; the fragment
 # composer below only runs if every AI provider fails, and it builds
 # a new combination each time, checked against recent replies.
 _FALLBACK_PARTS = {
@@ -1080,37 +1080,16 @@ def display_name(user):
     return name[:32]
 
 
-def welcome_new_members(chat_id, msg, started):
-    """Fresh welcome for new joiners; never welcome herself, no spam."""
-    members = msg.get("new_chat_members") or []
-    username = bot_username()
-    humans = []
-    for m in members:
-        if m.get("is_bot"):
-            continue  # includes herself being added - no self-welcome
-        humans.append(m)
-    if not humans:
-        return True  # handled (only bots joined)
-    if not cooldown_ok(f"luna:welcome:{chat_id}", 20):
-        return True  # many joins at once: one welcome is enough
-    for m in humans[:5]:
-        gmem_remember(chat_id, m, "")  # remember name from day one
-    names = ", ".join(display_name(m) for m in humans[:5])
-    history = get_history(chat_id)
-    send_typing(chat_id)
-    time.sleep(random.uniform(0.4, 1.0))
-    reply = generate_reply(
-        chat_id,
-        f"[group me naye member join hue hain: {names}. Unhe naam lekar fresh "
-        "words me welcome karo, 1-2 short casual Hinglish lines, sweet manager "
-        "tone, rules ka halka sa hint natural tareeke se, koi fixed template "
-        "sentence nahi, pichle welcome jaisa bilkul nahi.]",
-        history, is_group=True, started=started, allow_rules=True,
-    )
-    history.append({"role": "assistant", "content": reply})
-    save_history(chat_id, history)
-    send_typing(chat_id)
-    send_reply(chat_id, reply)
+def note_new_members(chat_id, msg):
+    """Silently remember new joiners; joining is not a reply trigger.
+
+    No welcome message, no typing indicator and no history entry on a
+    join - including when Luna herself is added. Names are only stored
+    in per-user group memory so she can recognise members later.
+    """
+    for member in (msg.get("new_chat_members") or [])[:20]:
+        if not member.get("is_bot"):
+            gmem_remember(chat_id, member, "")
     return True
 
 
@@ -1286,9 +1265,9 @@ def webhook():
     if sender.get("is_bot"):
         return jsonify({"ok": True})
 
-    # New members: fresh welcome by name (never herself, no spam).
+    # New members: stay completely silent; only remember names quietly.
     if is_group and msg.get("new_chat_members"):
-        welcome_new_members(chat_id, msg, started)
+        note_new_members(chat_id, msg)
         return jsonify({"ok": True})
     if msg.get("left_chat_member"):
         return jsonify({"ok": True})  # stay silent, like a person would
