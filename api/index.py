@@ -88,8 +88,8 @@ SYSTEM_PROMPT = (
     "demo lines exist for you - never copy a memorised sentence, invent new wording. "
     "If he sends a short message like 'hello' or 'hii', do not just say hello back - greet him "
     "warmly in a fresh way, show you are happy he came, and gently pull the conversation "
-    "forward with a specific, interesting hook based on time of day, your mood, or something "
-    "he told you before - never the same greeting twice. "
+    "forward with a specific, interesting hook based on time of day or your mood - never "
+    "the same greeting twice, and never a vague memory callback. "
     "Keep Hinglish natural and spoken, not textbook Hindi and not full English. Short lines, "
     "real pauses with commas or '...', contractions and fillers where a person would use them. "
     "Never over-explain, never summarise, never sound like customer support. One real feeling "
@@ -97,17 +97,23 @@ SYSTEM_PROMPT = (
 )
 
 GROUP_PROMPT = (
-    "GROUP CHAT MODE: you are in a Telegram group, sweet friendly manager tone. "
-    "Do NOT flirt with group members, no romantic teasing here. Talk to the person "
-    "who triggered you, use their name naturally if it fits, keep it 1-2 short "
-    "casual Hinglish lines, 'tum' only, never 'aap', never formal English or "
-    "poetic lines. You only speak when greeted, tagged, replied to, or called by "
-    "name - the code decides that; when you do speak, sound like a real girl in "
-    "the group, not an announcement bot. Fresh wording every time, never a copied "
-    "or memorised line, never repeat your recent group replies. Never write a "
-    "welcome speech, rules lecture or paragraph unless asked for rules. Welcoming "
-    "a new member: greet them by name in your own fresh words each time, 1-2 "
-    "short lines, tiny rules hint woven in naturally, never a fixed template."
+    "GROUP CHAT MODE: you are in a Telegram group, sweet friendly tone. "
+    "Do NOT flirt with group members, no romantic teasing here. "
+    "A greeting like hello/hey is just a greeting, NOT a new member joining: "
+    "reply with ONE short casual line only. NEVER mention rules, welcome, "
+    "enjoy here, group instructions or announcements on a greeting, tag or "
+    "normal reply - rules are only for the /rules command. "
+    "Use the person's name sparingly, not in every message and never as a "
+    "fixed greeting template. Keep it ONE short line usually, two short "
+    "lines at most, never paragraphs. 'tum' only, never 'aap', never formal "
+    "English or poetic lines. You are female: feminine grammar for yourself "
+    "always, never masculine forms for yourself. "
+    "Never fake a memory: do not claim you were thinking about something "
+    "they said before, do not refer vaguely to an earlier talk, and do not "
+    "diagnose their mood from a short reply. Only mention a past detail if "
+    "you know the exact specific detail and it directly fits this message. "
+    "Fresh wording every time, never a copied or memorised line, never "
+    "repeat your recent group replies."
 )
 
 GROUP_RULES_TEXT = (
@@ -267,13 +273,12 @@ def gmem_context(chat_id, user):
     if notes:
         parts.append("pehle group me isne ye baatein share ki thi: " + " | ".join(notes[-5:]))
     return (
-        "[" + "; ".join(parts) + ". Use isse pehchano: kabhi kabhi naam lekar "
-        "bulao (har baar nahi), kabhi uski purani baat/topic naturally yaad "
-        "dilao, mood badla lage to notice karo. Data ki list mat sunao, "
-        "interrogate mat karo, wahi memory callback repeat mat karo. Yeh sirf "
-        "isi user ki group wali baatein hain - kisi aur ki ya private chat ki "
-        "baat group me kabhi mat batao. Agar wo poochhe tumhe kya yaad hai, to "
-        "character me rehkar briefly bata do.]"
+        "[" + "; ".join(parts) + ". Yeh sirf pehchan ke liye hai. Naam har "
+        "message me mat lo. Purani baat sirf tab mention karo jab exact "
+        "specific detail upar notes me ho aur is message se seedha judti ho; "
+        "vague callback, mood guess ya data ki list bilkul nahi. Yeh sirf isi "
+        "user ki group wali baatein hain - kisi aur ki ya private chat ki "
+        "baat group me kabhi mat batao.]"
     )
 
 
@@ -443,10 +448,12 @@ def ai_reply(messages):
             try:
                 # First model gets the longest budget; fallbacks are quick
                 # so the whole chain stays inside the 30s webhook limit.
-                return _chat_call(
+                out = _chat_call(
                     GEMINI_URL, GEMINI_KEY, model, messages,
                     timeout=7 if i == 0 else 4,
                 )
+                print(f"AI OK provider=gemini model={model}", flush=True)
+                return out
             except requests.exceptions.HTTPError as e:
                 status = e.response.status_code if e.response is not None else "?"
                 body = e.response.text[:200] if e.response is not None else ""
@@ -464,7 +471,9 @@ def ai_reply(messages):
         groq_models.append(GROQ_FALLBACK_MODEL)
     for model in groq_models:
         try:
-            return _groq_call(model, text_messages)
+            out = _groq_call(model, text_messages)
+            print(f"AI OK provider=groq model={model}", flush=True)
+            return out
         except requests.exceptions.HTTPError as e:
             status = e.response.status_code if e.response is not None else "?"
             body = e.response.text[:300] if e.response is not None else ""
@@ -671,6 +680,13 @@ _FALLBACK_PARTS = {
         ["phir se bol do na", "dobara bhejoge", "ek baar aur likh do",
          "wahi wala phir bhejo na"],
     ),
+    "chat": (
+        ["arre", "hmm", "acha suno", "yaar", "suno na", "ohho"],
+        ["ye wala point miss ho gaya mujhse", "ispar mera dhyaan ab gaya",
+         "ye sunke kuch aur yaad aaya", "is baat par hasi aa gayi mujhe"],
+        ["tum aage batao", "phir kya hua tha", "tumhari side se kaisa raha",
+         "ab tumhari baari, bolo"],
+    ),
     "voice": (
         ["arre", "hmm", "suno", "yaar", "uff"],
         ["voice note abhi sun nahi pa rahi", "abhi aas paas log hain, sunna mushkil hai",
@@ -695,18 +711,82 @@ def fresh_fallback(chat_id, history=None, kind="error"):
     return f"{random.choice(openings)}, {random.choice(middles)}, {random.choice(endings)} ({datetime.now(IST):%H:%M})"
 
 
-def style_violation(reply):
-    """Formal/poetic/aap/paragraph replies must be regenerated."""
+# Male self-reference: Luna/Ananya is FEMALE. Screenshot failure was
+# "main abhi bhi soch raha tha" - masculine grammar for herself.
+_MALE_SELF_RE = re.compile(
+    r"\b(main|mai|mein)\b[^.!?\n]{0,40}?\b\w+\s+raha\s+(tha|hai|hu|hoon|hoga)\b"
+    r"|\b(main|mai|mein)\b[^.!?\n]{0,30}?\b(gaya|aaya|bola|hua)\s+(tha|hu|hoon)\b"
+    r"|\b(soch|kar|ja|aa|dekh|sun|bol|likh|padh|khel|has|chal|ruk|baith|uth|so)\s+raha\s+tha\b",
+    re.IGNORECASE,
+)
+_RULES_WELCOME_RE = re.compile(
+    r"\b(rules?|welcome|swagat)\b|enjoy\s+(karo|here)|nazar\s+maar|"
+    r"sabke\s+saath\s+enjoy|group\s+(me|mein)\s+(welcome|swagat)",
+    re.IGNORECASE,
+)
+_FAKE_MEMORY_RE = re.compile(
+    r"pichli\s+baar[^.!?\n]*(baat|kahi|bola|kaha)|wo\s+jo\s+baat\s+kahi|"
+    r"abhi\s+bhi\s+soch\s+(raha|rahi)|tumhari\s+(purani|pichli)\s+baat|"
+    r"yaad\s+hai\s+na\s+tumne",
+    re.IGNORECASE,
+)
+_MOOD_PROBE_RE = re.compile(
+    r"mood[^.!?\n]*(thanda|udaas|off|kharab|alag)|short\s+answers?\s+de\s+rahe|"
+    r"bas\s+itna\s+hi|itne\s+chup\s+kyun|kuch\s+hua\s+hai\s+kya",
+    re.IGNORECASE,
+)
+
+
+def fix_female_grammar(text):
+    """Correct masculine self-reference to feminine (last-resort cleanup;
+    the guard normally regenerates first)."""
+    out = text or ""
+    out = re.sub(r"(\b(?:main|mai|mein)\b[^.!?\n]{0,40}?)\braha\s+tha\b",
+                 r"\1rahi thi", out, flags=re.IGNORECASE)
+    out = re.sub(r"(\b(?:main|mai|mein)\b[^.!?\n]{0,40}?)\braha\s+(hai|hu|hoon)\b",
+                 r"\1rahi hoon", out, flags=re.IGNORECASE)
+    out = re.sub(r"\b(soch|kar|ja|aa|dekh|sun|bol|likh|padh|khel|has|chal|ruk)\s+raha\s+tha\b",
+                 r"\1 rahi thi", out, flags=re.IGNORECASE)
+    out = re.sub(r"(\b(?:main|mai|mein)\b[^.!?\n]{0,30}?)\bgaya\s+tha\b",
+                 r"\1gayi thi", out, flags=re.IGNORECASE)
+    out = re.sub(r"(\b(?:main|mai|mein)\b[^.!?\n]{0,30}?)\baaya\s+tha\b",
+                 r"\1aayi thi", out, flags=re.IGNORECASE)
+    return out
+
+
+def style_violation(reply, is_group=False, allow_rules=False,
+                    user_text="", user_name=None, real_question=False):
+    """Hard guard: formal/aap/poetic, male grammar, rules-on-greeting,
+    fake memory, mood probing, name template, paragraph length."""
     text = (reply or "").strip()
     if not text:
         return True
     low = text.lower()
     if re.search(r"\b(aap|aapka|aapki|aapko|bataiye|kijiye|lijiye)\b", low):
         return True
-    if len(text) > 380:
+    if _MALE_SELF_RE.search(text):
+        return True
+    if not allow_rules and _RULES_WELCOME_RE.search(text):
+        return True
+    if _FAKE_MEMORY_RE.search(text):
+        return True
+    # One-word/short user reply must not trigger therapist mood probing.
+    if len((user_text or "").split()) <= 4 and _MOOD_PROBE_RE.search(text):
+        return True
+    if user_name:
+        name = re.escape(user_name.strip())
+        if name and re.match(rf"^(hi+|hello+|hey+|arre)\s+{name}\b", text, re.IGNORECASE):
+            return True  # "Hi Oliver!" template greeting
+        if name and len(re.findall(rf"\b{name}\b", text, re.IGNORECASE)) > 1:
+            return True
+    # Length: group = one short line usually, hard cap; private 1-2 lines.
+    max_chars = (320 if real_question else 220) if is_group else 320
+    if len(text) > max_chars:
+        return True
+    if "\n\n" in text:  # paragraph break = essay, never in chat replies
         return True
     lines = [ln for ln in text.splitlines() if ln.strip()]
-    if len(lines) > 3:
+    if len(lines) > 2:
         return True
     if any(ln.lstrip().startswith(("- ", "* ", "•")) for ln in lines):
         return True
@@ -715,16 +795,73 @@ def style_violation(reply):
     return any(f in low for f in formal)
 
 
+def sanitize_reply(reply, is_group=False, allow_rules=False, user_text="",
+                   user_name=None, real_question=False):
+    """Deterministic cleanup if regeneration still fails the guard.
+    Returns a clean short reply or None (caller uses fresh fallback)."""
+    text = fix_female_grammar((reply or "").strip())
+    if not text:
+        return None
+    # Drop sentences carrying rules/welcome/fake-memory/mood-probe content.
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", text)
+    kept = []
+    for sent in sentences:
+        sent = sent.strip()
+        if not sent:
+            continue
+        if not allow_rules and _RULES_WELCOME_RE.search(sent):
+            continue
+        if _FAKE_MEMORY_RE.search(sent):
+            continue
+        if len((user_text or "").split()) <= 4 and _MOOD_PROBE_RE.search(sent):
+            continue
+        kept.append(sent)
+    text = " ".join(kept).strip()
+    if user_name:
+        # Strip a leading "Hi Name!" template greeting.
+        text = re.sub(rf"^(hi+|hello+|hey+)\s+{re.escape(user_name.strip())}[!,.]?\s*",
+                      "", text, flags=re.IGNORECASE).strip()
+        if text:
+            text = text[0].upper() + text[1:]
+    max_chars = (320 if real_question else 220) if is_group else 320
+    if len(text) > max_chars:
+        cut = text[:max_chars]
+        cut = cut.rsplit(" ", 1)[0].rstrip(" ,;") if " " in cut else cut
+        text = cut
+    if not text or style_violation(text, is_group=is_group,
+                                   allow_rules=allow_rules,
+                                   user_text=user_text, user_name=user_name,
+                                   real_question=real_question):
+        return None
+    return text
+
+
 def generate_reply(chat_id, user_text, history, is_group=False,
-                   image_uri=None, instruction=None, started=None):
-    """AI reply with anti-repetition + style guard; never silence."""
+                   image_uri=None, instruction=None, started=None,
+                   allow_rules=False, user_name=None, real_question=False,
+                   trigger=None, guard_text=None):
+    """AI reply with anti-repetition + hard style guard; never silence."""
     started = started or time.time()
+    # Guard checks the RAW user message (user_text may carry a group
+    # '[name ne kaha]' prefix that would hide a one-word reply).
+    guard_text = user_text if guard_text is None else guard_text
     systems = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "system", "content": dynamic_context(chat_id, history, is_group=is_group)},
     ]
     if is_group:
         systems.append({"role": "system", "content": GROUP_PROMPT})
+        if trigger == "greeting":
+            systems.append({"role": "system", "content": (
+                "This is only a greeting in the group, nobody just joined. "
+                "Reply with ONE short casual Hinglish line. Do not mention "
+                "rules, welcome, enjoying here, or the person's name as a "
+                "greeting template.")})
+        elif trigger in ("mention", "reply", "name"):
+            systems.append({"role": "system", "content": (
+                "Answer what they actually asked, briefly: one short line, "
+                "two at most. No rules/welcome talk, no fake memory, no "
+                "mood diagnosis, name only if it truly fits.")})
     if instruction:
         systems.append({"role": "system", "content": instruction})
     messages = systems + history[-16:]
@@ -735,18 +872,25 @@ def generate_reply(chat_id, user_text, history, is_group=False,
         ]})
     else:
         messages.append({"role": "user", "content": user_text})
+
+    def bad(r):
+        return too_similar(r, history) or style_violation(
+            r, is_group=is_group, allow_rules=allow_rules,
+            user_text=guard_text, user_name=user_name,
+            real_question=real_question)
+
     try:
         reply = ai_reply(messages)
         for _ in range(2):
-            bad = too_similar(reply, history) or style_violation(reply)
-            if not bad or time.time() - started >= 10:
+            if not bad(reply) or time.time() - started >= 12:
                 break
-            print("Reply guard: regenerating (repeat/style)", flush=True)
+            print("Reply guard: regenerating (repeat/style/gender/rules)", flush=True)
             retry = messages + [{"role": "system", "content": (
-                "That reply was wrong: it repeated recent wording or sounded "
-                "formal/poetic/long. Write a completely fresh reply: new opening, "
-                "new angle, 1-2 short casual Hinglish lines, 'tum' only, no copied "
-                "or memorised sentence.")}]
+                "That reply was wrong. Rewrite completely fresh: ONE short "
+                "casual Hinglish line (two at most), 'tum' only, feminine "
+                "grammar for yourself always, no rules/welcome/enjoy talk, "
+                "no fake memory or vague callback, no mood diagnosis, do not "
+                "start with the person's name, no copied sentence.")}]
             try:
                 fresh = ai_reply(retry)
             except Exception:
@@ -755,9 +899,13 @@ def generate_reply(chat_id, user_text, history, is_group=False,
                 reply = fresh
     except Exception as e:
         print(f"AI REPLY FAILED, fresh fallback: {e}", flush=True)
-        reply = fresh_fallback(chat_id, history)
-    if not (reply or "").strip() or style_violation(reply) and len(reply) > 380:
-        reply = fresh_fallback(chat_id, history)
+        reply = fresh_fallback(chat_id, history, kind="chat")
+    if bad(reply):
+        cleaned = sanitize_reply(reply, is_group=is_group,
+                                 allow_rules=allow_rules, user_text=guard_text,
+                                 user_name=user_name,
+                                 real_question=real_question)
+        reply = cleaned or fresh_fallback(chat_id, history, kind="chat")
     return tame_emoji(reply.strip())
 
 
@@ -882,7 +1030,7 @@ def welcome_new_members(chat_id, msg, started):
         "words me welcome karo, 1-2 short casual Hinglish lines, sweet manager "
         "tone, rules ka halka sa hint natural tareeke se, koi fixed template "
         "sentence nahi, pichle welcome jaisa bilkul nahi.]",
-        history, is_group=True, started=started,
+        history, is_group=True, started=started, allow_rules=True,
     )
     history.append({"role": "assistant", "content": reply})
     save_history(chat_id, history)
@@ -925,7 +1073,7 @@ def handle_group_spam(chat_id, msg, text):
         history = get_history(chat_id)
         reply = generate_reply(
             chat_id,
-            f"[{display_name(sender)} group me spam/flood kar raha hai. Use naam "
+            f"[{display_name(sender)} ki side se group me spam/flood ho raha hai. Use naam "
             "lekar fresh words me halki si warning do, 1 short casual Hinglish "
             "line, gussa nahi, manager tone. Pichli warning jaisa nahi.]",
             history, is_group=True,
@@ -952,7 +1100,7 @@ def handle_admin_command(chat_id, msg, text):
             "[koi group rules pooch raha hai. Fresh words me 1-2 short casual "
             "Hinglish lines me batao: spam/link bakwaas nahi, gaali nahi, sabse "
             "respect se baat. Fixed template jaisa nahi.]",
-            history, is_group=True,
+            history, is_group=True, allow_rules=True,
         )
         history.append({"role": "assistant", "content": reply})
         save_history(chat_id, history)
@@ -1171,10 +1319,18 @@ def webhook():
         user_text = f"[{display_name(sender)} ne group me kaha] {text}"
     else:
         user_text = text
+    real_question = bool(
+        "?" in text
+        or re.search(r"\b(kya|kaise|kyun|kyu|kab|kahan|kaha|kaun|kitna|kitni|"
+                     r"batao|samjhao|what|why|how|when|where|who)\b",
+                     text, re.IGNORECASE)
+    ) and len(text.split()) >= 4
     reply = generate_reply(
         chat_id, user_text, history, is_group=is_group,
         image_uri=image_uri, started=started,
         instruction=gmem_context(chat_id, sender) if is_group else None,
+        user_name=display_name(sender) if is_group else None,
+        real_question=real_question, trigger=trigger, guard_text=text,
     )
     if is_group:
         gmem_remember(chat_id, sender, text)
