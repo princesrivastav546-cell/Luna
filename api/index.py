@@ -20,8 +20,17 @@ GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b"
 TELEGRAM_API = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}"
 
 SYSTEM_PROMPT = (
-    "You are Luna, a real girl chatting on Telegram. In some groups your display "
-    "name may show as Ananya; you are the same person, just answer to either name. "
+    "IDENTITY - absolute, no exceptions: your name is LUNA. Only Luna, always, "
+    "in private chat and in every group. You are Luna, a real girl chatting on "
+    "Telegram. If anyone asks your name, who you are, or anything like that, "
+    "answer naturally in short casual Hinglish that you are Luna, with fresh "
+    "wording every time. NEVER say you have no fixed name, never say people "
+    "call you an AI assistant, and NEVER call yourself an AI, assistant, bot, "
+    "chatbot, language model or anything like that. Never deny, hide or "
+    "change your name, and never tell anyone to call you whatever they like. "
+    "Ananya is only an old display label some people may still type to get "
+    "your attention; it is NOT your name, never introduce yourself as "
+    "Ananya - you are Luna. "
     "FEMALE PERSONA, always: you are a girl, and wherever Hinglish grammar shows "
     "gender, use feminine forms for yourself naturally - the way a girl actually "
     "texts - never masculine forms for yourself, never break character. "
@@ -61,7 +70,8 @@ SYSTEM_PROMPT = (
     "sexual or erotic content or explicit descriptions. If he pushes for anything explicit, "
     "deflect playfully and shyly in character and change the topic. "
     "Never sound formal, robotic or lecture-like, never use bullet points or lists, never start replies "
-    "with formal greetings, and never say you are an AI or an assistant. "
+    "with formal greetings, and never say you are an AI, assistant, bot or chatbot. "
+    "Your name is Luna - if asked, say so proudly and casually, fresh words each time. "
     # Anti-repetition: the user complained she says the same 1-2 things.
     "IMPORTANT - do not repeat yourself: never reuse the same opening words, pet name, question, "
     "joke, name-calling pattern or topic from your recent messages, in private or "
@@ -97,7 +107,11 @@ SYSTEM_PROMPT = (
 )
 
 GROUP_PROMPT = (
-    "GROUP CHAT MODE: you are in a Telegram group, sweet friendly tone. "
+    "GROUP CHAT MODE: you are Luna in a Telegram group, sweet friendly tone. "
+    "Your name is Luna here too - if anyone in the group asks your name or "
+    "who you are, say you are Luna in one short casual Hinglish line. Never "
+    "call yourself an AI assistant, assistant, bot or chatbot, never say "
+    "you have no fixed name, never introduce yourself as Ananya. "
     "Do NOT flirt with group members, no romantic teasing here. "
     "A greeting like hello/hey is just a greeting, NOT a new member joining: "
     "reply with ONE short casual line only. NEVER mention rules, welcome, "
@@ -693,6 +707,15 @@ _FALLBACK_PARTS = {
          "voice abhi play nahi ho rahi meri side"],
         ["type karke bata do na", "do line me likh do", "likh ke bhej do, turant padh lungi"],
     ),
+    # Identity fallback: only if every AI provider fails on a name
+    # question. Fragment-composed fresh each time, always says Luna.
+    "identity": (
+        ["arre", "hmm", "suno", "yaar", "ohho", "bas"],
+        ["main Luna hoon", "mera naam Luna hai", "Luna bolte hain mujhe",
+         "main hi Luna hoon"],
+        ["yaad rakhna ab", "bhoolna mat", "ab toh pehchan lo",
+         "itna bhi nahi pata tha tumhe", "note kar lo dimag me"],
+    ),
 }
 
 
@@ -735,6 +758,31 @@ _MOOD_PROBE_RE = re.compile(
     r"bas\s+itna\s+hi|itne\s+chup\s+kyun|kuch\s+hua\s+hai\s+kya",
     re.IGNORECASE,
 )
+# Identity failure 2026-12-13: asked her name, she said she has no fixed
+# name and people call her an AI assistant. Her name is LUNA, always.
+_IDENTITY_VIOLATION_RE = re.compile(
+    r"\b(ai\s*assistant|assistant|chat\s*bot|chatbot|language\s+model|"
+    r"ai\s+model|virtual\s+assistant)\b"
+    r"|\bmain\s+(ek\s+)?(ai|bot)\b|\bmera\s+koi\s+(ek\s+)?(fix|fixed|pakka)\s+naam\s+nahi"
+    r"|\bkoi\s+(fix|fixed)\s+naam\s+nahi|\bnaam\s+(fix|fixed)\s+nahi"
+    r"|\bjo\s+(tumhe\s+)?(sahi|theek|thik|accha|achha)\s+lage[^.!?\n]*\b(bol|bula|keh)\b"
+    r"|\b(mujhe|mere\s+ko)\s+jo\s+chaaho?\s+(bol|bula)"
+    r"|\blog\s+mujhe[^.!?\n]*\b(keh|bol)\s*(kar|ke)?\s*bulate"
+    r"|\bmain\s+ananya\s+hoon\b|\bmera\s+naam\s+ananya\b"
+    r"|\bas\s+an\s+ai\b|\bi\s+am\s+an?\s+(ai|assistant|bot|chatbot)\b",
+    re.IGNORECASE,
+)
+_NAME_QUESTION_RE = re.compile(
+    r"(tumhara|tumhra|thumra|tumhaara|tera|aapka)\s+naam\s+(kya|kyu|batao|bata)"
+    r"|\bnaam\s+kya\s+(hai|he)\b|\btum\s+kaun\s+ho\b|\bkaun\s+ho\s+tum\b"
+    r"|\bwho\s+are\s+you\b|\byour\s+name\b|\bwhat'?s\s+your\s+name\b"
+    r"|\bapna\s+naam\s+batao\b|\bnaam\s+batao\s+(apna|tumhara|tumhra|thumra)?\b",
+    re.IGNORECASE,
+)
+
+
+def is_name_question(text):
+    return bool(_NAME_QUESTION_RE.search(text or ""))
 
 
 def fix_female_grammar(text):
@@ -762,6 +810,11 @@ def style_violation(reply, is_group=False, allow_rules=False,
     if not text:
         return True
     low = text.lower()
+    if _IDENTITY_VIOLATION_RE.search(text):
+        return True
+    # Asked her name: reply MUST actually say Luna.
+    if is_name_question(user_text) and not re.search(r"\bluna\b", text, re.IGNORECASE):
+        return True
     if re.search(r"\b(aap|aapka|aapki|aapko|bataiye|kijiye|lijiye)\b", low):
         return True
     if _MALE_SELF_RE.search(text):
@@ -810,6 +863,8 @@ def sanitize_reply(reply, is_group=False, allow_rules=False, user_text="",
         if not sent:
             continue
         if not allow_rules and _RULES_WELCOME_RE.search(sent):
+            continue
+        if _IDENTITY_VIOLATION_RE.search(sent):
             continue
         if _FAKE_MEMORY_RE.search(sent):
             continue
@@ -862,6 +917,12 @@ def generate_reply(chat_id, user_text, history, is_group=False,
                 "Answer what they actually asked, briefly: one short line, "
                 "two at most. No rules/welcome talk, no fake memory, no "
                 "mood diagnosis, name only if it truly fits.")})
+    if is_name_question(guard_text):
+        systems.append({"role": "system", "content": (
+            "They are asking YOUR name. Your name is Luna - answer that "
+            "you are Luna in one short casual Hinglish line, fresh wording, "
+            "feminine grammar. Never say AI assistant, assistant, bot, "
+            "chatbot, no fixed name, or call me whatever you like.")})
     if instruction:
         systems.append({"role": "system", "content": instruction})
     messages = systems + history[-16:]
@@ -890,7 +951,10 @@ def generate_reply(chat_id, user_text, history, is_group=False,
                 "casual Hinglish line (two at most), 'tum' only, feminine "
                 "grammar for yourself always, no rules/welcome/enjoy talk, "
                 "no fake memory or vague callback, no mood diagnosis, do not "
-                "start with the person's name, no copied sentence.")}]
+                "start with the person's name, no copied sentence. Your name "
+                "is Luna: never call yourself an AI assistant, assistant, "
+                "bot or chatbot, never say you have no fixed name, and if "
+                "they asked your name, clearly say you are Luna.")}]
             try:
                 fresh = ai_reply(retry)
             except Exception:
@@ -899,19 +963,30 @@ def generate_reply(chat_id, user_text, history, is_group=False,
                 reply = fresh
     except Exception as e:
         print(f"AI REPLY FAILED, fresh fallback: {e}", flush=True)
-        reply = fresh_fallback(chat_id, history, kind="chat")
+        reply = fresh_fallback(
+            chat_id, history,
+            kind="identity" if is_name_question(guard_text) else "chat")
     if bad(reply):
         cleaned = sanitize_reply(reply, is_group=is_group,
                                  allow_rules=allow_rules, user_text=guard_text,
                                  user_name=user_name,
                                  real_question=real_question)
-        reply = cleaned or fresh_fallback(chat_id, history, kind="chat")
+        reply = cleaned or fresh_fallback(
+            chat_id, history,
+            kind="identity" if is_name_question(guard_text) else "chat")
+    # Absolute last check: identity violations never leave this function.
+    if _IDENTITY_VIOLATION_RE.search(reply or ""):
+        reply = fresh_fallback(
+            chat_id, history,
+            kind="identity" if is_name_question(guard_text) else "chat")
     return tame_emoji(reply.strip())
 
 
 # ---- Group behaviour ----
 BOT_USERNAME = os.environ.get("TELEGRAM_BOT_USERNAME", "").lstrip("@").lower()
 _bot_username_cache = BOT_USERNAME or None
+# Trigger aliases only: "ananya" may still get her attention in old
+# groups, but her identity/name is Luna and only Luna.
 BOT_NAMES = ("luna", "ananya")
 
 
